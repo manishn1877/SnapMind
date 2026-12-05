@@ -9,4 +9,5 @@
   separately encrypted.**
 * Components other than the launcher/share activity are not exported.
 
-Report problems privately to the repository owner. No security review has been performed.
+This repository is public: do not put vulnerability details or personal data in an issue. Use
+"Report a vulnerability" on the Security tab if it is offered, or contact the owner privately. No security review has been performed.

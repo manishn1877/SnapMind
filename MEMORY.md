@@ -1,11 +1,13 @@
 # Memory
 
 ## State (5 December 2026)
-* Repository: github.com/manishn1877/SnapMind (private). The owner created it; the integration cannot
+* Repository: github.com/manishn1877/SnapMind (**public**). The owner created it; the integration cannot
   create repositories.
 * CI builds on `main`: unit tests, debug/release APKs, lint, emulator tests, smoke test.
 * No release yet: pushing tag `v0.1.0` from the session was refused (HTTP 403). The owner can
-  publish a release with that tag in the web page; the workflow then attaches the APKs.
+  publish a release with that tag in the web page; the workflow then attaches the APKs and notes.
+* Repository About (description, topics) cannot be changed from the session (proxy refuses
+  settings writes).
 * No physical device has been tried.
 
 ## Fixed this session

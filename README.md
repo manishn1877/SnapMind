@@ -1,34 +1,74 @@
 # SnapMind
 
-Free, offline-first screenshot intelligence manager for Android. It reads your screenshots on the
-device and turns them into searchable text, links, notes and watchlists.
+[![Build](https://github.com/manishn1877/SnapMind/actions/workflows/build.yml/badge.svg)](https://github.com/manishn1877/SnapMind/actions/workflows/build.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
 
-> **Status: 0.1.0, early test build.** It builds, 46 unit tests and 18 instrumented tests run on
-> GitHub Actions, and the release APK passes a smoke test on an Android 14 emulator. It has **not
-> been tried on a physical phone**, and many features have no automated test. See
-> [TASKS.md](TASKS.md).
+**Free, offline-first screenshot intelligence manager for Android.** SnapMind reads your screenshots
+on the device and turns them into searchable text, links, notes and watchlists.
 
-Download: **Actions** > latest successful **Build** run > `snapmind-apks`. Most phones need
-`app-arm64-v8a-release.apk`. Publishing a release with a `v*` tag attaches the APKs to it.
+> **Early test build (0.1.0).** It builds, its 46 unit tests and 18 emulator tests pass, and the
+> release APK passes a smoke test on an Android 14 emulator. It has **not been tried on a physical
+> phone**, and many features have no automated test. See [TASKS.md](TASKS.md).
 
-SnapMind is an independent project. It is not a fork of, or affiliated with, SnapCrop,
-PixelScreenshots or Shots Studio.
+## What it does
 
-## Documents
-
-| File | Contents |
+| | |
 |---|---|
-| [FEATURES.md](FEATURES.md) | What is implemented and what is not |
-| [INSTALLATION.md](INSTALLATION.md) | Installing an APK, permissions |
-| [BUILDING.md](BUILDING.md) | Building, testing, releasing |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data flow, technology choices |
-| [DATABASE.md](DATABASE.md) | Tables, relationships, backup, migrations |
-| [OCR_AND_AI.md](OCR_AND_AI.md) | Text recognition, rules, limits |
-| [PRIVACY.md](PRIVACY.md) / [SECURITY.md](SECURITY.md) | Data handling and threat notes |
-| [docs/REPOSITORY_AUDIT.md](docs/REPOSITORY_AUDIT.md) | Audit of the three reference projects and licences |
-| [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md) | |
+| **Finds screenshots** | Watches the media library, or import and share images into the app |
+| **Reads them offline** | On-device text recognition (Latin script) |
+| **Makes notes** | Shopping, programming, travel, payment, chat and general notes with checkboxes |
+| **Builds watchlists** | Anime, movies, TV, web series, documentaries, books, games; repeats merge into one entry |
+| **Respects your edits** | Re-reading never replaces your text; only you mark something watched |
+| **Organises** | Gallery, collections, tags, favourites, optional floating bubble |
+| **Searches** | Text, titles, links, tags, and phrases such as "anime I haven't watched" |
+| **Edits** | Crop, rotate, annotate, redact, stitch, collage, PDF; originals are never overwritten |
+| **Stays private** | No internet permission, no accounts, no analytics |
+
+[FEATURES.md](FEATURES.md) says which of these are tested, which are only built, and what is missing.
+
+## Install
+
+* From a release: see **Releases**, if one has been published.
+* From the latest build: **Actions** > latest successful **Build** run > `snapmind-apks`
+  (needs a GitHub sign-in).
+
+Most phones need `app-arm64-v8a-release.apk`. Details and permissions: [INSTALLATION.md](INSTALLATION.md).
+Builds are signed with a temporary key, so a newer one may require uninstalling the old one, which
+erases app data. Export a backup first.
+
+## Build
+
+```sh
+./gradlew :core:test :app:assembleDebug :app:assembleRelease
+./gradlew :app:connectedDebugAndroidTest   # device or emulator
+```
+
+JDK 17+ and Android SDK 35. More in [BUILDING.md](BUILDING.md).
+
+## Project layout
+
+```
+core/   pure Kotlin: links, categories, titles, notes, search parsing, image maths
+app/    Android: Room, screenshot detection, OCR, editor, bubble, Compose screens
+docs/   repository audit, third-party licences, release notes
+```
+
+## Documentation
+
+[Features](FEATURES.md) · [Installation](INSTALLATION.md) · [Building](BUILDING.md) ·
+[Architecture](ARCHITECTURE.md) · [Database](DATABASE.md) · [OCR and AI](OCR_AND_AI.md) ·
+[Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) ·
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Reference audit](docs/REPOSITORY_AUDIT.md) · [Third-party licences](docs/THIRD_PARTY.md)
+
+## Acknowledgements
+
+Feature ideas were informed by [SnapCrop](https://github.com/SysAdminDoc/SnapCrop),
+[PixelScreenshots](https://github.com/AKS-Labs/PixelScreenshots) and
+[Shots Studio](https://github.com/AnsahMohammad/shots-studio). No code was copied from them, and
+SnapMind is not a fork of, or affiliated with, any of them.
 
 ## Licence
 
-Apache-2.0, see [LICENSE](LICENSE). Third-party components are listed in
-[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md). Google ML Kit is free to use but is **not** open source.
+[Apache-2.0](LICENSE). Google ML Kit, used for text recognition, is free of charge but not open source.

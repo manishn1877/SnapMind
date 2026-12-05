@@ -55,9 +55,13 @@ jobs:
           # Works whether the tag was pushed on its own or created by publishing a release in the web page.
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            if [ -f "docs/releases/$GITHUB_REF_NAME.md" ] && [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+            fi
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --prerelease --title "SnapMind $GITHUB_REF_NAME (test build)" \
-              --notes "Early test build, signed with a temporary debug key. Most phones need app-arm64-v8a-release.apk."
+            notes="docs/releases/$GITHUB_REF_NAME.md"
+            [ -f "$notes" ] || notes=CHANGELOG.md
+            gh release create "$GITHUB_REF_NAME" dist/* --prerelease --title "SnapMind $GITHUB_REF_NAME (test build)" --notes-file "$notes"
           fi
 
   device:

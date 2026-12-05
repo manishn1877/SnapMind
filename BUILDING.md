@@ -18,7 +18,7 @@ The Room schema in `app/schemas/` is committed; commit new versions with their m
 `.github/workflows/build.yml` runs unit tests, builds debug and release APKs (per ABI plus
 universal), runs lint, writes SHA-256 checksums, then runs instrumented tests and a smoke test on an
 Android 14 emulator. APKs are the `snapmind-apks` artifact. Pushing a `v*` tag publishes a release.
-Private repositories use your monthly Actions minutes.
+To release, publish a release with a `v*` tag and add `docs/releases/<tag>.md` for its notes.
 
 ## Signing
 Set `SNAPMIND_KEYSTORE`, `SNAPMIND_KEYSTORE_PASSWORD`, `SNAPMIND_KEY_ALIAS` and

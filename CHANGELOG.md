@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+* Expanded README, release notes, issue and pull request templates, NOTICE.
+
 ## 0.1.0 (5 December 2026, test build, no tagged release yet)
 * Core intelligence library with 46 passing unit tests.
 * First Android app: detection, OCR, notes, watchlists, gallery, search, links, collections,
