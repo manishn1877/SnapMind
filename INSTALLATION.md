@@ -1,6 +1,7 @@
 # Installation
 
-Download from the repository's **Releases** page (sign in to GitHub; the repository is private), or
+Download the `snapmind-apks` artifact from the latest successful **Build** run under **Actions**
+(sign in to GitHub; it is a zip, and GitHub deletes artifacts after a retention period), or
 build it yourself (see [BUILDING.md](BUILDING.md)). These are test builds signed with a temporary
 key: a newer build may only install after uninstalling the old one, which deletes app data. Export a
 backup first.

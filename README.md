@@ -8,7 +8,8 @@ device and turns them into searchable text, links, notes and watchlists.
 > been tried on a physical phone**, and many features have no automated test. See
 > [TASKS.md](TASKS.md).
 
-Download: the **Releases** page of this repository. Most phones need `app-arm64-v8a-release.apk`.
+Download: **Actions** > latest successful **Build** run > `snapmind-apks`. Most phones need
+`app-arm64-v8a-release.apk`. Publishing a release with a `v*` tag attaches the APKs to it.
 
 SnapMind is an independent project. It is not a fork of, or affiliated with, SnapCrop,
 PixelScreenshots or Shots Studio.
