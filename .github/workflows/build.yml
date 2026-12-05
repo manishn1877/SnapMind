@@ -45,6 +45,7 @@ jobs:
           path: |
             app/build/reports/
             core/build/reports/
+            app/schemas/
           if-no-files-found: ignore
       - name: Publish GitHub release
         if: startsWith(github.ref, 'refs/tags/v')

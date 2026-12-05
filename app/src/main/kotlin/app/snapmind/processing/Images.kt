@@ -19,8 +19,9 @@ object Images {
 
     fun bounds(context: Context, uri: Uri): Pair<Int, Int> {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-            ?: throw IOException("Cannot open image")
+        // With inJustDecodeBounds the decoder returns null by design, so only the stream is null-checked.
+        val stream = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open image")
+        stream.use { BitmapFactory.decodeStream(it, null, o) }
         if (o.outWidth <= 0 || o.outHeight <= 0) throw IOException("Not a readable image")
         if (o.outWidth.toLong() * o.outHeight > MAX_PIXELS) throw IOException("Image is too large")
         return o.outWidth to o.outHeight

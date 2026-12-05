@@ -1,6 +1,17 @@
 package app.snapmind
 
 import android.content.Context
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import app.snapmind.processing.OcrWorker
+import app.snapmind.processing.Images
+import app.snapmind.data.OcrState
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.test.rule.GrantPermissionRule
+import android.provider.MediaStore
+import android.content.ContentValues
+import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -34,12 +45,8 @@ class DeviceTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     private fun image(name: String, vararg lines: String): Uri {
-        val bitmap = Bitmap.createBitmap(1080, 800, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap).apply { drawColor(Color.WHITE) }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 64f }
-        lines.forEachIndexed { i, line -> canvas.drawText(line, 80f, 150f + i * 130f, paint) }
         val file = File(context.cacheDir, name)
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        file.outputStream().use { textImage(*lines).compress(Bitmap.CompressFormat.PNG, 100, it) }
         return Uri.fromFile(file)
     }
 
@@ -70,6 +77,59 @@ class DeviceTest {
         assertEquals(Color.BLACK, out.getPixel(50, 50))
         assertEquals(Color.WHITE, source.getPixel(10, 10))
     }
+}
+
+/** The real path on a device: a file in the Screenshots folder is found, read and turned into proposals. */
+@RunWith(AndroidJUnit4::class)
+class PipelineTest {
+    @get:Rule val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.READ_MEDIA_IMAGES)
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    @Test fun screenshotInMediaStoreIsIndexedReadAndProposed() = runBlocking {
+        val repo = context.app.repository
+        val name = "Screenshot_pipeline_${System.currentTimeMillis()}.png"
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshots")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
+        try {
+            val bitmap = textImage("Anime to watch", "Death Note", "Demon Slayer")
+            context.contentResolver.openOutputStream(uri)!!.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            Library.sync(context)
+            Library.sync(context)
+            val shot = repo.shots.all().single { it.displayName == name }
+            TestListenableWorkerBuilder<OcrWorker>(context).build().doWork()
+            // The app's own scheduled worker may be handling the same file, so allow it to finish.
+            withTimeout(60_000) { while (repo.shots.get(shot.id)!!.ocrState == OcrState.PENDING) delay(250) }
+            assertEquals(OcrState.DONE, repo.shots.get(shot.id)!!.ocrState)
+            assertTrue(repo.shots.ocr(shot.id)!!.text.contains("Death Note"))
+            val proposed = repo.misc.suggestions().first().filter { it.screenshotId == shot.id }.map { it.label }
+            assertTrue(proposed.toString(), proposed.containsAll(listOf("Death Note", "Demon Slayer")))
+        } finally {
+            context.contentResolver.delete(uri, null, null)
+        }
+    }
+
+    @Test fun savedCopiesAreNotIndexedAsScreenshots() = runBlocking {
+        val saved = Images.saveNew(context, textImage("copy"), "Screenshot_edit", jpeg = false)
+        try {
+            Library.sync(context)
+            assertEquals(null, context.app.repository.shots.byUri(saved.toString()))
+            assertEquals(1080 to 800, Images.bounds(context, saved))
+        } finally {
+            context.contentResolver.delete(saved, null, null)
+        }
+    }
+}
+
+private fun textImage(vararg lines: String): Bitmap {
+    val bitmap = Bitmap.createBitmap(1080, 800, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap).apply { drawColor(Color.WHITE) }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 64f }
+    lines.forEachIndexed { i, line -> canvas.drawText(line, 80f, 150f + i * 130f, paint) }
+    return bitmap
 }
 
 @RunWith(AndroidJUnit4::class)

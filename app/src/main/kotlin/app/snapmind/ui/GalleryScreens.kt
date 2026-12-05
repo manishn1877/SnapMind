@@ -18,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -78,8 +78,9 @@ fun GalleryScreen(nav: NavHostController) {
 fun DuplicatesScreen(nav: NavHostController) {
     val app = appContext()
     val all by live(emptyList<Screenshot>()) { app.repository.shots.visible() }
-    val groups by produceState<List<List<Screenshot>>?>(null, all) {
-        value = withContext(Dispatchers.Default) {
+    var groups by remember { mutableStateOf<List<List<Screenshot>>?>(null) }
+    LaunchedEffect(all) {
+        groups = withContext(Dispatchers.Default) {
             val byId = all.associateBy { it.id }
             PerceptualHash.groups(all.map { it.id to it.dHash }).map { group -> group.mapNotNull(byId::get) }
         }
