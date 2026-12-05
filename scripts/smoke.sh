@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Installs the minified release APK on a running emulator and checks that it starts and stays up.
+set -euo pipefail
+apk=$(ls app/build/outputs/apk/release/app-x86_64-release.apk)
+adb uninstall app.snapmind >/dev/null 2>&1 || true
+adb install "$apk"
+adb shell pm grant app.snapmind android.permission.READ_MEDIA_IMAGES
+adb shell pm grant app.snapmind android.permission.POST_NOTIFICATIONS
+adb logcat -c
+adb shell am start -W -n app.snapmind/.ui.MainActivity
+sleep 8
+# A screenshot-named file in the Screenshots folder must be found, read and indexed without crashing.
+adb shell screencap -p /sdcard/Pictures/Screenshot_smoke.png
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshot_smoke.png >/dev/null
+sleep 20
+adb shell pidof app.snapmind
+adb exec-out screencap -p > smoke.png
+if adb logcat -d | grep -E "FATAL EXCEPTION" -A 20 | grep -q "app.snapmind"; then
+  adb logcat -d | grep -E "FATAL EXCEPTION" -A 40
+  exit 1
+fi
+if adb shell dumpsys package app.snapmind | grep -q "android.permission.INTERNET"; then
+  echo "The APK must not request INTERNET" && exit 1
+fi
+adb logcat -d | grep -E "SnapMind" | tail -20 || true
+echo "Smoke test passed"

@@ -1,0 +1,37 @@
+package app.snapmind
+
+import android.app.Application
+import android.content.Context
+import android.util.Log
+import android.widget.Toast
+import app.snapmind.data.AppDatabase
+import app.snapmind.data.Repository
+import app.snapmind.data.Settings
+import app.snapmind.processing.Notifications
+import app.snapmind.processing.Work
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class SnapMindApp : Application() {
+    val settings by lazy { Settings(this) }
+    val repository by lazy { Repository(AppDatabase.create(this)) }
+
+    /** Outlives screens, so a save is not cancelled by navigating away. Failures are shown, not swallowed. */
+    val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e ->
+            Log.e("SnapMind", "Operation failed", e)
+            Toast.makeText(this, "Something went wrong: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
+        },
+    )
+
+    override fun onCreate() {
+        super.onCreate()
+        Notifications.createChannels(this)
+        scope.launch { Work.ensureScheduled(this@SnapMindApp) }
+    }
+}
+
+val Context.app: SnapMindApp get() = applicationContext as SnapMindApp

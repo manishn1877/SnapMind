@@ -1,0 +1,207 @@
+package app.snapmind.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import app.snapmind.core.Category
+import app.snapmind.data.Link
+import app.snapmind.data.Note
+import app.snapmind.data.OcrResult
+import app.snapmind.data.Reminder
+import app.snapmind.data.Screenshot
+import app.snapmind.data.Tag
+import app.snapmind.overlay.BubbleService
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Size
+import kotlinx.coroutines.launch
+
+@Composable
+private fun ZoomableImage(shot: Screenshot) {
+    var scale by remember(shot.id) { mutableFloatStateOf(1f) }
+    var offset by remember(shot.id) { mutableStateOf(Offset.Zero) }
+    Box(
+        Modifier.fillMaxSize().pointerInput(shot.id) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val event = awaitPointerEvent()
+                    // One finger at normal size is left to the pager.
+                    if (event.changes.size > 1 || scale > 1f) {
+                        scale = (scale * event.calculateZoom()).coerceIn(1f, 8f)
+                        offset = if (scale == 1f) Offset.Zero else {
+                            val limitX = size.width * (scale - 1) / 2
+                            val limitY = size.height * (scale - 1) / 2
+                            val moved = offset + event.calculatePan()
+                            Offset(moved.x.coerceIn(-limitX, limitX), moved.y.coerceIn(-limitY, limitY))
+                        }
+                        event.changes.filter { it.positionChanged() }.forEach { it.consume() }
+                    }
+                } while (event.changes.any { it.pressed })
+            }
+        },
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(LocalContext.current).data(Uri.parse(shot.uri)).size(Size(2160, 4096)).build(),
+            contentDescription = shot.displayName,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+        )
+    }
+}
+
+@Composable
+fun ViewerScreen(nav: NavHostController, startId: Long) {
+    val context = LocalContext.current
+    val app = appContext()
+    val repo = app.repository
+    val all by live<List<Screenshot>?>(null) { repo.shots.visible() }
+    val loaded = all
+    if (loaded == null) {
+        Page("Screenshot", back = { nav.popBackStack() }) { Empty("Loading…", it) }
+        return
+    }
+    val byId = loaded.associateBy { it.id }
+    val session = remember(startId) { ViewerSession.ids.takeIf { startId in it } }
+    val list = session?.mapNotNull(byId::get) ?: loaded
+    val start = list.indexOfFirst { it.id == startId }
+    if (list.isEmpty() || start < 0) {
+        Page("Screenshot", back = { nav.popBackStack() }) { Empty("This screenshot is no longer available.", it) }
+        return
+    }
+    val pager = rememberPagerState(initialPage = start) { list.size }
+    val shot = list[pager.currentPage.coerceIn(0, list.lastIndex)]
+    var details by remember { mutableStateOf(false) }
+    var noting by remember { mutableStateOf(false) }
+    LaunchedEffect(shot.id) { repo.shots.viewed(shot.id, System.currentTimeMillis()) }
+
+    Page(
+        "${pager.currentPage + 1} of ${list.size}",
+        back = { nav.popBackStack() },
+        actions = {
+            IconButton(onClick = { app.scope.launch { repo.shots.setFavorite(listOf(shot.id), !shot.favorite) } }) {
+                Icon(if (shot.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite")
+            }
+            IconButton(onClick = { nav.navigate("editor/${shot.id}") }) { Icon(Icons.Filled.Edit, "Edit") }
+            IconButton(enabled = !noting, onClick = {
+                noting = true
+                app.scope.launch { try { toast(app, noteFor(app, shot.id)) } finally { noting = false } }
+            }) { Icon(Icons.Filled.NoteAdd, "Make note") }
+            IconButton(onClick = { app.scope.launch { shareShots(context, listOf(shot)) } }) { Icon(Icons.Filled.Share, "Share") }
+            IconButton(onClick = { details = true }) { Icon(Icons.Filled.Info, "Details") }
+        },
+    ) { modifier ->
+        HorizontalPager(pager, modifier.background(Color.Black), key = { list.getOrNull(it)?.id ?: -1L }) { page ->
+            list.getOrNull(page)?.let { ZoomableImage(it) }
+        }
+    }
+    if (details) ModalBottomSheet(onDismissRequest = { details = false }) { Details(nav, shot) { details = false } }
+}
+
+@Composable
+private fun Details(nav: NavHostController, shot: Screenshot, close: () -> Unit) {
+    val context = LocalContext.current
+    val app = appContext()
+    val repo = app.repository
+    val ocr by live<OcrResult?>(null, shot.id) { repo.shots.observeOcr(shot.id) }
+    val tags by live(emptyList<Tag>(), shot.id) { repo.organize.observeTags(shot.id) }
+    val links by live(emptyList<Link>(), shot.id) { repo.links.forScreenshot(shot.id) }
+    val notes by live(emptyList<Note>(), shot.id) { repo.notes.observeForScreenshot(shot.id) }
+    val titles by live(emptyList(), shot.id) { repo.watch.forScreenshot(shot.id) }
+    var link by remember { mutableStateOf<Link?>(null) }
+    var dialog by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+        ListItem(headlineContent = { Text(shot.displayName) }, supportingContent = { Text(formatDate(shot.dateAdded) + (shot.sourceApp?.let { " · $it" } ?: "")) })
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = { dialog = "collection" }, label = { Text("Collection") })
+            AssistChip(onClick = { dialog = "tag" }, label = { Text("Tag") })
+            AssistChip(onClick = { dialog = "category" }, label = { Text(Category.from(shot.category).label) })
+            AssistChip(onClick = { dialog = "remind" }, label = { Text("Remind me") })
+            if (android.provider.Settings.canDrawOverlays(context)) AssistChip(onClick = {
+                context.startForegroundService(Intent(context, BubbleService::class.java).putExtra(MainActivity.EXTRA_SHOT, shot.id))
+                close()
+            }, label = { Text("Bubble") })
+        }
+        if (tags.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tags.forEach { t -> InputChip(selected = false, onClick = { app.scope.launch { repo.removeTag(shot.id, t.id) } }, label = { Text("#${t.name}  ✕") }) }
+            }
+        }
+        shot.sourceUrl?.let { SectionTitle("Shared with link"); Text(it, Modifier.padding(horizontal = 16.dp)) }
+        if (links.isNotEmpty()) {
+            SectionTitle("Links")
+            links.forEach { l -> ListItem(headlineContent = { Text(l.value) }, supportingContent = { Text(l.domain ?: l.type.lowercase()) }, modifier = Modifier.clickable { link = l }) }
+        }
+        if (notes.isNotEmpty() || titles.isNotEmpty()) {
+            SectionTitle("Used in")
+            notes.forEach { n -> ListItem(headlineContent = { Text(n.title) }, supportingContent = { Text("Note") }, modifier = Modifier.clickable { close(); nav.navigate("note/${n.id}") }) }
+            titles.forEach { t -> ListItem(headlineContent = { Text(t.title) }, supportingContent = { Text("Watchlist") }, modifier = Modifier.clickable { close(); nav.navigate("title/${t.id}") }) }
+        }
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SectionTitle("Recognised text (from OCR)") }
+            ocr?.let { r -> TextButton(onClick = { copyText(context, r.text) }) { Text("Copy") } }
+        }
+        SelectionContainer {
+            Text(ocr?.let { it.text.ifBlank { "No text found." } } ?: "Not read yet.", Modifier.padding(horizontal = 16.dp))
+        }
+    }
+    link?.let { LinkDialog(it) { link = null } }
+    when (dialog) {
+        "collection" -> CollectionPicker(listOf(shot.id)) { dialog = "" }
+        "tag" -> TextPrompt("Add tag", label = "Tag", onDismiss = { dialog = "" }) { app.scope.launch { repo.addTag(shot.id, it) } }
+        "category" -> Choose("Category", Category.entries.map { c -> c.label to { app.scope.launch { repo.setCategory(shot.id, c) }; Unit } }, { dialog = "" })
+        "remind" -> RemindDialog(Reminder(title = "Look at ${shot.displayName}", screenshotId = shot.id, dueAt = 0)) { dialog = "" }
+    }
+}

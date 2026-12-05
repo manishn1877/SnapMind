@@ -1,0 +1,135 @@
+package app.snapmind.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import app.snapmind.data.Backup
+import app.snapmind.data.NoteMode
+import app.snapmind.data.OcrState
+import app.snapmind.data.ThemeMode
+import app.snapmind.processing.Reminders
+import app.snapmind.processing.Work
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun SettingsScreen(nav: NavHostController) {
+    val context = LocalContext.current
+    val app = appContext()
+    val repo = app.repository
+    val prefs by live(app.settings.current) { app.settings.prefs }
+    var dialog by remember { mutableStateOf("") }
+    var restoreFrom by remember { mutableStateOf<Uri?>(null) }
+
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) app.scope.launch {
+            val json = repo.let { Backup(it).export() }
+            withContext(Dispatchers.IO) {
+                app.contentResolver.openOutputStream(uri, "wt")?.use { it.write(json.toByteArray()) } ?: throw java.io.IOException("Cannot write the file")
+            }
+            toast(app, "Backup saved. It is not encrypted, so keep it somewhere private.")
+        }
+    }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreFrom = it }
+
+    fun restore(uri: Uri) {
+        app.scope.launch {
+            val message = try {
+                val json = withContext(Dispatchers.IO) {
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            bytes.write(buffer, 0, n)
+                            require(bytes.size() <= Backup.MAX_BYTES) { "Backup file is too large" }
+                        }
+                        bytes.toString("UTF-8")
+                    } ?: throw java.io.IOException("Cannot open the file")
+                }
+                Backup(repo).restore(json).also { repo.misc.allReminders().filter { !it.done }.forEach { Reminders.schedule(app, it) } }
+            } catch (e: org.json.JSONException) {
+                "This file is damaged or not a SnapMind backup"
+            } catch (e: IllegalArgumentException) {
+                e.message ?: "This backup cannot be restored"
+            } catch (e: java.io.IOException) {
+                e.message ?: "Could not read the file"
+            }
+            toast(app, message)
+        }
+    }
+
+    ListPage("Settings", back = { nav.popBackStack() }) {
+        item { SectionTitle("Notes from screenshots") }
+        NoteMode.entries.forEach { mode ->
+            item {
+                ListItem(
+                    leadingContent = { RadioButton(prefs.noteMode == mode, onClick = null) },
+                    headlineContent = { Text(mode.label) },
+                    supportingContent = { Text(mode.explanation) },
+                    modifier = Modifier.clickable { app.settings.update { it.copy(noteMode = mode) } },
+                )
+            }
+        }
+        item { SectionTitle("Detection") }
+        item {
+            ListItem(
+                headlineContent = { Text("Notify me about new screenshots") },
+                supportingContent = { Text("Android may delay this, especially in battery saver or if the app was force-stopped.") },
+                trailingContent = { Switch(prefs.notifyOnScreenshot, { on -> app.settings.update { it.copy(notifyOnScreenshot = on) } }) },
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text("Floating bubble (optional)") },
+                supportingContent = { Text("Adds a Bubble button to the notification. Needs “display over other apps”. Everything else works without it.") },
+                trailingContent = {
+                    Switch(prefs.bubbleAction && android.provider.Settings.canDrawOverlays(context), { on ->
+                        app.settings.update { it.copy(bubbleAction = on) }
+                        if (on && !android.provider.Settings.canDrawOverlays(context)) {
+                            startSafely(context, Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + context.packageName)))
+                        }
+                    })
+                },
+            )
+        }
+        item { ListItem(headlineContent = { Text("Scan for screenshots now") }, modifier = Modifier.clickable { Work.scanNow(context); toast(context, "Scanning") }) }
+        item { SectionTitle("Appearance") }
+        item { ListItem(headlineContent = { Text("Theme") }, supportingContent = { Text(prefs.theme.name.lowercase().replaceFirstChar { it.uppercase() }) }, modifier = Modifier.clickable { dialog = "theme" }) }
+        item { ListItem(headlineContent = { Text("Dynamic colour (Android 12+)") }, trailingContent = { Switch(prefs.dynamicColor, { on -> app.settings.update { it.copy(dynamicColor = on) } }) }) }
+        item { SectionTitle("Privacy and data") }
+        item { Text("Screenshots and text stay on this device. SnapMind has no internet permission, no accounts and no analytics. Opening or sharing something hands it to the app you choose.", Modifier.padding(horizontal = 16.dp)) }
+        item { ListItem(headlineContent = { Text("Export my data") }, supportingContent = { Text("Notes, watchlists, collections, tags, links, reminders. Images are not included.") }, modifier = Modifier.clickable { export.launch("snapmind-backup.json") }) }
+        item { ListItem(headlineContent = { Text("Restore from backup") }, supportingContent = { Text("Merges with what is here.") }, modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) }
+        item { ListItem(headlineContent = { Text("Delete recognised text") }, supportingContent = { Text("Clears the OCR cache and text search. Notes and watchlists are kept.") }, modifier = Modifier.clickable { dialog = "clear" }) }
+        item { ListItem(headlineContent = { Text("Read all text again") }, modifier = Modifier.clickable { app.scope.launch { repo.shots.requeue(OcrState.DONE); repo.shots.requeue(OcrState.FAILED); Work.readText(app) } }) }
+        item { ListItem(headlineContent = { Text("Show removed screenshots again") }, modifier = Modifier.clickable { app.scope.launch { repo.shots.unhideAll(); Work.scanNow(app) } }) }
+        item { ListItem(headlineContent = { Text("About") }, supportingContent = { Text("SnapMind ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · Apache-2.0 · Text recognition by Google ML Kit, on device") }) }
+    }
+    when (dialog) {
+        "theme" -> Choose("Theme", ThemeMode.entries.map { m -> m.name.lowercase().replaceFirstChar { it.uppercase() } to { app.settings.update { it.copy(theme = m) } } }, { dialog = "" })
+        "clear" -> Confirm("Delete recognised text?", "Searching by screenshot text stops working until the text is read again.", "Delete", { dialog = "" }) {
+            Work.cancelReading(app)
+            app.scope.launch { repo.clearOcrCache(); toast(app, "Recognised text deleted") }
+        }
+    }
+    restoreFrom?.let { uri -> Confirm("Restore this backup?", "Its contents are merged into your library. Progress you already recorded is kept.", "Restore", { restoreFrom = null }) { restore(uri) } }
+}

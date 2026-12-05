@@ -1,0 +1,82 @@
+package app.snapmind.processing
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.coroutines.suspendCoroutine
+
+data class TextLine(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+data class Recognition(val lines: List<TextLine>, val hash: Long) {
+    val text: String get() = lines.joinToString("\n") { it.text }
+    fun boxesJson(): String = JSONArray().also { a ->
+        lines.forEach { a.put(JSONObject().put("t", it.text).put("l", it.left.toDouble()).put("y", it.top.toDouble()).put("r", it.right.toDouble()).put("b", it.bottom.toDouble())) }
+    }.toString()
+
+    companion object {
+        fun parseBoxes(json: String): List<TextLine> {
+            val a = JSONArray(json)
+            return (0 until a.length()).map { i ->
+                val o = a.getJSONObject(i)
+                TextLine(o.getString("t"), o.getDouble("l").toFloat(), o.getDouble("y").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat())
+            }
+        }
+    }
+}
+
+/** On-device Latin-script text recognition using the bundled ML Kit model. */
+class Ocr : AutoCloseable {
+    private val recognizer: TextRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    suspend fun read(context: Context, uri: Uri): Recognition {
+        val bitmap = Images.decode(context, uri, MAX_SIDE)
+        val hash = Images.dHash(bitmap)
+        val lines = mutableListOf<TextLine>()
+        // Long screenshots are read in overlapping slices so small text is not lost to downscaling.
+        var top = 0
+        while (top < bitmap.height) {
+            val height = minOf(SLICE, bitmap.height - top)
+            val slice = if (height == bitmap.height) bitmap else Bitmap.createBitmap(bitmap, 0, top, bitmap.width, height)
+            val isLast = top + height >= bitmap.height
+            val from = if (top == 0) 0 else OVERLAP / 2
+            val until = if (isLast) height else height - OVERLAP / 2
+            process(slice).forEach { (text, box) ->
+                val centre = (box[1] + box[3]) / 2
+                if (centre >= from && centre < until) {
+                    lines += TextLine(text, box[0] / bitmap.width.toFloat(), (box[1] + top) / bitmap.height.toFloat(), box[2] / bitmap.width.toFloat(), (box[3] + top) / bitmap.height.toFloat())
+                }
+            }
+            if (isLast) break
+            top += SLICE - OVERLAP
+        }
+        return Recognition(lines.sortedWith(compareBy<TextLine> { it.top }.thenBy { it.left }), hash)
+    }
+
+    private suspend fun process(bitmap: Bitmap): List<Pair<String, IntArray>> = suspendCoroutine { cont ->
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
+            .addOnSuccessListener { result ->
+                cont.resume(
+                    result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
+                        line.boundingBox?.let { line.text to intArrayOf(it.left, it.top, it.right, it.bottom) }
+                    },
+                )
+            }
+            .addOnFailureListener { cont.resumeWithException(it) }
+    }
+
+    override fun close() = recognizer.close()
+
+    private companion object {
+        const val MAX_SIDE = 8192
+        const val SLICE = 2400
+        const val OVERLAP = 160
+    }
+}
