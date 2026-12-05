@@ -29,7 +29,7 @@ on the device and turns them into searchable text, links, notes and watchlists.
 
 ## Install
 
-* From a release: see **Releases**, if one has been published.
+* [**Download v0.1.0**](https://github.com/manishn1877/SnapMind/releases/tag/v0.1.0) (pre-release).
 * From the latest build: **Actions** > latest successful **Build** run > `snapmind-apks`
   (needs a GitHub sign-in).
 
