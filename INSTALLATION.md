@@ -1,13 +1,17 @@
 # Installation
 
-**No APK has been produced yet.** Build one first (see [BUILDING.md](BUILDING.md)).
+Download from the repository's **Releases** page (sign in to GitHub; the repository is private), or
+build it yourself (see [BUILDING.md](BUILDING.md)). These are test builds signed with a temporary
+key: a newer build may only install after uninstalling the old one, which deletes app data. Export a
+backup first.
 
 1. Pick the APK: `arm64-v8a` for most phones, `universal` if unsure.
 2. Check it against `SHA256SUMS.txt`: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 3. Copy it to the phone, open it, and allow "install unknown apps" for that file manager.
    Or: `adb install app-arm64-v8a-release.apk`.
 
-Minimum Android 8.0 (API 26). Target API 35. No device has been tested.
+Minimum Android 8.0 (API 26), target API 35. Only an Android 14 x86_64 emulator has been tested; no
+physical phone, and no other Android version. Release APK sizes: arm64 about 15 MB, universal 45 MB.
 
 ## Permissions
 | Permission | Why | If refused |

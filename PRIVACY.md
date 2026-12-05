@@ -1,7 +1,7 @@
 # Privacy
 
-* The manifest removes `INTERNET`. The CI smoke test checks the installed APK does not request it
-  (that check has not run yet).
+* The manifest removes `INTERNET`. The CI smoke test confirms the installed release APK does not
+  request it.
 * No accounts, analytics, crash reporting or API keys.
 * Cloud backup and device transfer of app data are disabled.
 * New-screenshot notices contain no screenshot text. Reminder titles are hidden on the lock screen.

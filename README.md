@@ -3,10 +3,12 @@
 Free, offline-first screenshot intelligence manager for Android. It reads your screenshots on the
 device and turns them into searchable text, links, notes and watchlists.
 
-> **Status: 0.1.0, unverified Android build.** The intelligence library (`core/`) is compiled and
-> tested (46 unit tests). The Android app (`app/`) has been written but **never compiled or run**,
-> because the environment it was written in had no Android SDK. Expect some build errors on the
-> first run. No APK exists yet. See [TASKS.md](TASKS.md).
+> **Status: 0.1.0, early test build.** It builds, 46 unit tests and 18 instrumented tests run on
+> GitHub Actions, and the release APK passes a smoke test on an Android 14 emulator. It has **not
+> been tried on a physical phone**, and many features have no automated test. See
+> [TASKS.md](TASKS.md).
+
+Download: the **Releases** page of this repository. Most phones need `app-arm64-v8a-release.apk`.
 
 SnapMind is an independent project. It is not a fork of, or affiliated with, SnapCrop,
 PixelScreenshots or Shots Studio.

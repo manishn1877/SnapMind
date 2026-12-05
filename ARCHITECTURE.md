@@ -28,6 +28,6 @@ watchlist entries or suggestions, depending on the note mode. One transaction pe
 * **Desktop:** `core` is portable. No desktop UI exists.
 
 ## Risks
-Uncompiled Android code; OEM background restrictions; Android 14 partial photo access; overlay and
+Little device testing; OEM background restrictions; Android 14 partial photo access; overlay and
 foreground-service rules changing between releases; rule-based extraction quality on real
 screenshots; memory use on very long images.

@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (5 December 2026, test build)
 * Core intelligence library with 46 passing unit tests.
-* First Android app source: detection, OCR, notes, watchlists, gallery, search, links, collections,
-  editor, bubble, reminders, backup. Not yet compiled.
-* CI workflow, instrumented tests and smoke test written; not yet run.
+* First Android app: detection, OCR, notes, watchlists, gallery, search, links, collections,
+  editor, bubble, reminders, backup.
+* CI with unit tests, lint, APKs, emulator tests and a release smoke test.
+* Fixed before release: every image decode failed, so no text could be read.
+* Fixed: a lint error, and a build race that corrupted the Room schema.

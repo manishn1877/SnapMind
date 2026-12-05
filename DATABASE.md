@@ -27,7 +27,7 @@ search index does not touch relationships.
 
 ## Migrations
 There is only version 1, so there are no migrations to test yet. Destructive fallback is not enabled:
-a schema change without a `Migration` fails loudly instead of erasing data. Commit exported schemas
+a schema change without a `Migration` fails loudly instead of erasing data. Keep exporting schemas
 and add a `MigrationTestHelper` test with version 2.
 
 ## Backup

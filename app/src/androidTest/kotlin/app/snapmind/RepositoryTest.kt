@@ -9,6 +9,8 @@ import app.snapmind.core.SearchQueryParser
 import app.snapmind.core.WatchStatus
 import app.snapmind.data.AppDatabase
 import app.snapmind.data.Backup
+import app.snapmind.data.CollectionMember
+import app.snapmind.data.ShotCollection
 import app.snapmind.data.NoteMode
 import app.snapmind.data.OcrState
 import app.snapmind.data.Repository
@@ -106,7 +108,7 @@ class RepositoryTest {
         assertEquals(1, repo.links.all().size)
     }
 
-    @Test fun collectionsAndClearingOcr() = runBlocking {
+    @Test fun tagsAndClearingOcr() = runBlocking {
         val id = shot(1)
         read(id, "Invoice for the quarterly payment")
         repo.addTag(id, "Keep")
@@ -114,6 +116,17 @@ class RepositoryTest {
         repo.clearOcrCache()
         assertTrue(repo.search(SearchQueryParser.parse("quarterly", 10_000)).screenshots.isEmpty())
         assertEquals(1, repo.search(SearchQueryParser.parse("keep", 10_000)).screenshots.size)
+    }
+
+    @Test fun collectionsHoldScreenshotsWithoutOwningThem() = runBlocking {
+        val id = shot(1)
+        val folder = repo.organize.insertCollection(ShotCollection(name = "Trips", color = 0, emoji = "x", createdAt = 1))
+        repo.organize.addMember(CollectionMember(folder, id))
+        repo.organize.addMember(CollectionMember(folder, id))
+        assertEquals(1, repo.organize.collectionSummaries().first().single().count)
+        repo.organize.deleteCollection(repo.organize.collections().single())
+        assertTrue(repo.organize.members().isEmpty())
+        assertEquals(id, repo.shots.get(id)!!.id)
     }
 
     @Test fun backupRoundTripNeverLowersProgress() = runBlocking {
@@ -139,10 +152,12 @@ class RepositoryTest {
         context.deleteDatabase("reopen.db")
         fun disk() = Room.databaseBuilder(context, AppDatabase::class.java, "reopen.db").build()
         val first = disk()
-        Repository(first).createTitle("Dune", MediaKind.MOVIE)
+        val writer = Repository(first)
+        writer.setStatus(writer.createTitle("Dune", MediaKind.MOVIE), WatchStatus.WATCHING)
         first.close()
         val second = disk()
         assertEquals("Dune", second.watch().all().single().title)
+        assertEquals("WATCHING", second.watch().all().single().status)
         second.close()
     }
 }
