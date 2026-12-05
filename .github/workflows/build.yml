@@ -27,6 +27,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests and APKs
         run: ./gradlew :core:test :app:assembleDebug :app:assembleRelease --stacktrace --console=plain
+      - name: Room schema
+        run: for f in app/schemas/*/*.json; do echo "SCHEMA-BEGIN $f"; base64 -w0 "$f"; echo; echo "SCHEMA-END"; done
       - name: Android lint
         run: ./gradlew :app:lintDebug --console=plain
       - name: Collect APKs and checksums

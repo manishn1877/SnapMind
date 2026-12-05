@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -63,7 +64,8 @@ android {
     buildFeatures { compose = true }
 }
 
-ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+// The Room plugin gives each variant its own output, so parallel KSP tasks cannot corrupt the schema.
+room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     implementation(project(":core"))
