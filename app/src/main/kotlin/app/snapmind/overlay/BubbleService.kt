@@ -56,7 +56,7 @@ class BubbleService : Service() {
         val note = NotificationCompat.Builder(this, Notifications.BUBBLE)
             .setSmallIcon(R.drawable.ic_stat).setContentTitle("Screenshot bubble is open").build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7, note)
-        val shotId = intent?.getLongExtra(MainActivity.EXTRA_SHOT, -1) ?: -1
+        val shotId = intent?.getLongExtra(MainActivity.EXTRA_SHOT, -1L) ?: -1L
         if (shotId < 0 || !Settings.canDrawOverlays(this)) {
             stopSelf()
             return START_NOT_STICKY
