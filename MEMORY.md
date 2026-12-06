@@ -43,3 +43,9 @@ WorkManager 2.10.0, compile/target 35, min 26.
 * Release asset names `SnapMind-<version>-<abi>.apk`, release builds only; `SHA256SUMS.txt` published. Workflow reads secrets SNAPMIND_KEYSTORE_B64, _PASSWORD, KEY_ALIAS, KEY_PASSWORD.
 * Lessons: a local named `app` shadows the `app.snapmind` package (use imports); Room params must not be Java keywords; entity `defaultValue` must match ALTER TABLE columns; `printToString(Int.MAX_VALUE)` prints only the root; skeleton is static (no infinite animation).
 * Emulator in CI is 320x640 px; "Add word" FAB text was not found by the test, so it checks the Flashcards button instead.
+
+## 0.3.0 (6 Dec 2026)
+* Version 0.3.0 (code 3). No DB change. v0.2.0 reports versionName 2.0.0, so the in-app updater will not offer 0.3.0 over it (manual install once).
+* Home and review queue removed. Gallery is start destination "gallery"; ShotGrid has `grouped` (DateLabels). AutoNotePolicy (core) decides which categories may make notes. Default note mode AUTOMATIC, SUGGESTION retired. Watch screenshots tucked via `tuckWatchShots`.
+* Suggestion entity/table remain in the schema (no migration) but nothing writes them; `clearSuggestions()` is used on tidy-up.
+* CI: device job needs apk job. Work on a branch + PR, merge when green.

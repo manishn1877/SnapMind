@@ -75,4 +75,24 @@ class Core2Test {
         assertEquals(Category.VOCABULARY, Categorizer.classify("Vocabulary list\nSynonyms: big, large").category)
         assertEquals(Category.TV, Categorizer.classify("", watch = WatchDetection(MediaKind.TV, listOf(DetectedTitle("A", MediaKind.TV, Confidence.HIGH), DetectedTitle("B", MediaKind.TV, Confidence.HIGH)), null)).category)
     }
+
+    @Test fun autoNotesOnlyForDominantSubjects() {
+        assertTrue(AutoNotePolicy.allows(Category.SHOPPING, 0.8))
+        assertFalse(AutoNotePolicy.allows(Category.SHOPPING, 0.4))
+        for (c in listOf(Category.CHATS, Category.PAYMENTS, Category.SOCIAL, Category.OTHER, Category.DOCUMENTS, Category.WEBSITES, Category.FOOD, Category.IDEAS))
+            assertFalse(c.name, AutoNotePolicy.allows(c, 0.95))
+        assertTrue(AutoNotePolicy.isWatch(Category.ANIME)); assertFalse(AutoNotePolicy.isWatch(Category.SHOPPING))
+    }
+
+    @Test fun dateLabels() {
+        val z = java.time.ZoneId.of("UTC"); val en = java.util.Locale.ENGLISH
+        fun ms(y: Int, m: Int, d: Int) = java.time.LocalDate.of(y, m, d).atTime(12, 0).atZone(z).toInstant().toEpochMilli()
+        val now = ms(2026, 12, 6)
+        assertEquals("Today", DateLabels.of(ms(2026, 12, 6), now, z, en))
+        assertEquals("Yesterday", DateLabels.of(ms(2026, 12, 5), now, z, en))
+        assertEquals("Wednesday", DateLabels.of(ms(2026, 12, 2), now, z, en))
+        assertEquals("October", DateLabels.of(ms(2026, 10, 1), now, z, en))
+        assertEquals("March 2025", DateLabels.of(ms(2025, 3, 1), now, z, en))
+        assertEquals("Today", DateLabels.of(now + 1000, now, z, en))
+    }
 }

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -38,7 +37,6 @@ fun NavHostController.openShot(id: Long, among: List<Long>) {
 }
 
 private val tabs = listOf(
-    Triple("home", "Home", Icons.Filled.Home),
     Triple("gallery", "Gallery", Icons.Filled.PhotoLibrary),
     Triple("notes", "Notes", Icons.Filled.Description),
     Triple("watchlist", "Watch", Icons.Filled.Checklist),
@@ -64,7 +62,7 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
                 tabs.forEach { (name, label, icon) ->
                     NavigationBarItem(
                         selected = route == name,
-                        onClick = { nav.navigate(name) { popUpTo("home") { saveState = true }; launchSingleTop = true; restoreState = true } },
+                        onClick = { nav.navigate(name) { popUpTo("gallery") { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = { Icon(icon, contentDescription = null) },
                         label = { Text(label, maxLines = 1) },
                     )
@@ -73,8 +71,7 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
         },
     ) { padding ->
         val long = listOf(navArgument("id") { type = NavType.LongType })
-        NavHost(nav, startDestination = "home", modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            composable("home") { HomeScreen(nav) }
+        NavHost(nav, startDestination = "gallery", modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
             composable("gallery") { GalleryScreen(nav) }
             composable("notes") { NotesScreen(nav) }
             composable("watchlist") { WatchlistScreen(nav) }
@@ -93,7 +90,6 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
             composable("newnote/{kind}") { NewNoteScreen(nav, it.arguments?.getString("kind").orEmpty()) }
             composable("vocabedit/{id}", long) { VocabEditorScreen(nav, it.arguments!!.getLong("id")) }
             composable("flashcards") { FlashcardsScreen(nav) }
-            composable("review") { ReviewScreen(nav) }
             composable("updates") { UpdatesScreen(nav) }
         }
     }

@@ -32,8 +32,6 @@ import androidx.navigation.NavHostController
 import app.snapmind.core.Category
 import app.snapmind.data.Link
 import app.snapmind.data.SavedLink
-import app.snapmind.data.Suggestion
-import app.snapmind.data.SuggestionType
 import kotlinx.coroutines.launch
 
 @Composable
@@ -118,27 +116,3 @@ private fun SavedLinkDialog(nav: NavHostController, l: SavedLink, onDismiss: () 
     }
 }
 
-@Composable
-fun ReviewScreen(nav: NavHostController) {
-    val app = appContext()
-    val repo = app.repository
-    val suggestions by live(emptyList<Suggestion>()) { repo.misc.suggestions() }
-    val queue = suggestions.filter { it.reason.isNotEmpty() }
-    var changing by remember { mutableStateOf<Suggestion?>(null) }
-    ListPage("Review queue", back = { nav.popBackStack() }) {
-        item { Text("SnapMind was not sure about these. Nothing here is saved until you decide, and your choices are remembered.", Modifier.padding(16.dp)) }
-        if (queue.isEmpty()) item { Empty("Nothing to review.") }
-        items(queue, key = { "r${it.id}" }) { s ->
-            SuggestionCard(s) { nav.openShot(s.screenshotId, listOf(s.screenshotId)) }
-            if (s.type == SuggestionType.CATEGORY) TextButtonRow { changing = s }
-        }
-    }
-    changing?.let { s ->
-        Choose("Category", Category.entries.map { c -> c.label to { app.scope.launch { repo.setCategory(s.screenshotId, c); repo.misc.deleteSuggestion(s.id) }; Unit } }, { changing = null })
-    }
-}
-
-@Composable
-private fun TextButtonRow(onChange: () -> Unit) {
-    androidx.compose.material3.TextButton(onClick = onChange, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Choose a different category") }
-}

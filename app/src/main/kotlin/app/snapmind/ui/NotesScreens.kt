@@ -40,8 +40,6 @@ import app.snapmind.data.NoteLabel
 import app.snapmind.data.NoteItem
 import app.snapmind.data.Reminder
 import app.snapmind.data.Screenshot
-import app.snapmind.data.Suggestion
-import app.snapmind.data.SuggestionType
 import kotlinx.coroutines.launch
 
 private val Note.content get() = NoteContent(generated, userText)

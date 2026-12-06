@@ -26,7 +26,7 @@ GitHub Actions secrets: `SNAPMIND_KEYSTORE_B64`, `SNAPMIND_KEYSTORE_PASSWORD`, `
 `SNAPMIND_KEY_PASSWORD`. Without them the workflow warns and uses a throwaway debug key, and those builds cannot
 update each other. **Back up the key file. If it is lost, nobody can update and everyone must reinstall.**
 
-Builds before 2.0.0 (the 0.1.0 test build) were signed with a throwaway key. Moving from them to a build signed
+Builds before 0.2.0 (the 0.1.0 test build) were signed with a throwaway key. Moving from them to a build signed
 with the project key needs one uninstall. Export a backup first (Settings > Export my data).
 
 ## Publishing a release

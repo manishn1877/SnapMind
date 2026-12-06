@@ -1,6 +1,18 @@
 # Changelog
 
-## 2.0.0 (6 December 2026)
+## 0.3.0 (6 December 2026)
+* Home page removed: the Gallery is the start screen, grouped by Today / Yesterday / month, with rounded animated tiles; Collections, Links, Reminders, Similar images, Updates and Settings are in its menu.
+* Review queue and "waiting for approval" lists removed. SnapMind no longer asks you to approve anything.
+* Smart Notes are created only for screenshots with one clear subject (shopping, programming, travel, education) at 60% confidence or more. Times, social posts, chats and loose text no longer become notes. Settings has "Tidy up old automatic notes".
+* Anime, movie and TV screenshots are filed in a Watch album instead of the main gallery (reversible in Settings).
+* Watch lists sort themselves: Watching, Planned, On hold, Completed, Dropped, A-Z inside each; other sort orders remain.
+* Animation: list and grid items animate into place, selection and card resizing animate; all of it follows "Reduce animations".
+* "Remove from SnapMind" action removed from the gallery selection bar.
+* Notes cards redesigned (rounded, pinned cards raised).
+* CI: the emulator job now waits for the build/unit-test/lint job; documentation-only changes skip CI.
+* Version numbering corrected: the build previously published as v0.2.0 reported 2.0.0 internally.
+
+## 0.2.0 (6 December 2026, was labelled 2.0.0 inside the app)
 * Smart Notes card grid with pin, labels, colours, archive, trash with undo, duplicate, multi-select, sort;
   manual notes (quick, checklist, vocabulary, study, link, idea, custom) that need no screenshot.
 * Watch page: Anime, Movies, TV Shows, Vocabulary; statuses Planned, Watching, Completed, On hold, Dropped;

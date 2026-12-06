@@ -48,8 +48,6 @@ import app.snapmind.core.DataSource
 import app.snapmind.core.MediaKind
 import app.snapmind.core.WatchStatus
 import app.snapmind.data.MediaTitle
-import app.snapmind.data.Suggestion
-import app.snapmind.data.SuggestionType
 import kotlinx.coroutines.launch
 
 private enum class WatchTab(val label: String, val kinds: Set<MediaKind>) {
@@ -66,16 +64,12 @@ fun WatchlistScreen(nav: NavHostController) {
     val app = appContext()
     val repo = app.repository
     val titles by live<List<MediaTitle>?>(null) { repo.watch.observeAll() }
-    val suggestions by live(emptyList<Suggestion>()) { repo.misc.suggestions() }
     var tabIndex by rememberSaveable { mutableStateOf(0) }
     val tabs = WatchTab.entries.filter { it != WatchTab.OTHER || titles.orEmpty().any { t -> MediaKind.from(t.kind) in WatchTab.OTHER.kinds } }
     val tab = tabs[tabIndex.coerceIn(0, tabs.lastIndex)]
-    val reviewCount = suggestions.count { it.reason.isNotEmpty() }
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Watch") }, actions = {
-                if (reviewCount > 0) TextButton(onClick = { nav.navigate("review") }) { Text("Review ($reviewCount)") }
-            })
+            TopAppBar(title = { Text("Watch") })
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -89,19 +83,20 @@ fun WatchlistScreen(nav: NavHostController) {
             ScrollableTabRow(tabs.indexOf(tab), edgePadding = 8.dp) {
                 tabs.forEachIndexed { i, t -> Tab(tab == t, { tabIndex = i }, text = { Text(t.label) }) }
             }
-            if (tab == WatchTab.VOCAB) VocabularyTab(nav) else TitlesTab(nav, tab, titles, suggestions.filter { it.type == SuggestionType.TITLE && it.reason.isEmpty() })
+            if (tab == WatchTab.VOCAB) VocabularyTab(nav) else TitlesTab(nav, tab, titles)
         }
     }
 }
 
 @Composable
-private fun TitlesTab(nav: NavHostController, tab: WatchTab, loaded: List<MediaTitle>?, proposed: List<Suggestion>) {
+private fun TitlesTab(nav: NavHostController, tab: WatchTab, loaded: List<MediaTitle>?) {
     val app = appContext()
     val repo = app.repository
     var query by rememberSaveable(tab.name) { mutableStateOf("") }
     var status by rememberSaveable(tab.name) { mutableStateOf("ALL") }
-    var sort by rememberSaveable { mutableStateOf("NAME") }
+    var sort by rememberSaveable { mutableStateOf("AUTO") }
     var sortMenu by remember { mutableStateOf(false) }
+    val motion = !(live(app.settings.current) { app.settings.prefs }.value.reduceAnimations)
     if (loaded == null) { SkeletonList(); return }
     val q = query.trim().lowercase()
     val shown = loaded.filter { MediaKind.from(it.kind) in tab.kinds && (status == "ALL" || WatchStatus.from(it.status).name == status) && (q.isEmpty() || it.title.lowercase().contains(q) || it.genre.lowercase().contains(q)) }
@@ -109,12 +104,12 @@ private fun TitlesTab(nav: NavHostController, tab: WatchTab, loaded: List<MediaT
             when (sort) {
                 "RATING" -> list.sortedByDescending { it.rating ?: -1 }
                 "RECENT" -> list.sortedByDescending { it.createdAt }
-                "STATUS" -> list.sortedBy { WatchStatus.from(it.status).ordinal }
+                "AUTO" -> list.sortedWith(compareBy<MediaTitle> { statusRank(WatchStatus.from(it.status)) }.thenBy { it.title.lowercase() })
                 "YEAR" -> list.sortedByDescending { it.year ?: 0 }
                 else -> list.sortedBy { it.title.lowercase() }
             }
         }
-    val mine = proposed.filter { MediaKind.from(it.kind) in tab.kinds }
+    val grouped = sort == "AUTO" && status == "ALL"
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -122,7 +117,7 @@ private fun TitlesTab(nav: NavHostController, tab: WatchTab, loaded: List<MediaT
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search") } })
                 TextButton(onClick = { sortMenu = true }) { Text("Sort") }
                 DropdownMenu(sortMenu, { sortMenu = false }) {
-                    listOf("NAME" to "Name", "RATING" to "Rating", "RECENT" to "Recently added", "STATUS" to "Status", "YEAR" to "Year").forEach { (k, n) ->
+                    listOf("AUTO" to "Automatic (by status, A–Z)", "NAME" to "Name", "RATING" to "Rating", "RECENT" to "Recently added", "YEAR" to "Year").forEach { (k, n) ->
                         DropdownMenuItem(text = { Text(n + if (sort == k) "  ✓" else "") }, onClick = { sort = k; sortMenu = false })
                     }
                 }
@@ -134,15 +129,36 @@ private fun TitlesTab(nav: NavHostController, tab: WatchTab, loaded: List<MediaT
                 WatchStatus.entries.forEach { s -> FilterChip(status == s.name, { status = s.name }, { Text(s.label) }) }
             }
         }
-        if (mine.isNotEmpty()) {
-            item { SectionTitle("Waiting for your approval (${mine.size})") }
-            item { TextButton(onClick = { app.scope.launch { mine.filter { it.possibleTitleId == null }.forEach { repo.accept(it) } } }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add all clear ones") } }
-            items(mine, key = { "s${it.id}" }) { SuggestionCard(it) { nav.openShot(it.screenshotId, listOf(it.screenshotId)) } }
-        }
         if (shown.isEmpty()) item {
             Empty(if (q.isNotEmpty() || status != "ALL") "Nothing matches. Clear the search or filter." else "No ${tab.label.lowercase()} yet. Screenshots of lists add entries, or tap Add title.")
         }
-        items(shown, key = { it.id }) { t ->
+        var lastHeader: WatchStatus? = null
+        shown.forEach { t ->
+            val st = WatchStatus.from(t.status)
+            if (grouped && st != lastHeader) {
+                lastHeader = st
+                val count = shown.count { WatchStatus.from(it.status) == st }
+                item(key = "h${st.name}") { SectionTitle("${st.label} · $count") }
+            }
+            item(key = t.id) { TitleRow(nav, t, if (motion) Modifier.animateItem() else Modifier) }
+        }
+    }
+}
+
+private fun statusRank(s: WatchStatus) = when (s) {
+    WatchStatus.WATCHING -> 0
+    WatchStatus.PLANNED -> 1
+    WatchStatus.ON_HOLD -> 2
+    WatchStatus.COMPLETED -> 3
+    WatchStatus.DROPPED -> 4
+}
+
+@Composable
+private fun TitleRow(nav: NavHostController, t: MediaTitle, modifier: Modifier = Modifier) {
+    val app = appContext()
+    val repo = app.repository
+    run {
+        run {
             val done = WatchStatus.from(t.status) == WatchStatus.COMPLETED
             ListItem(
                 leadingContent = {
@@ -152,7 +168,7 @@ private fun TitlesTab(nav: NavHostController, tab: WatchTab, loaded: List<MediaT
                 headlineContent = { Text(t.title, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2) },
                 supportingContent = { Text(listOfNotNull(t.year?.toString(), WatchStatus.from(t.status).label, t.genre.ifBlank { null }, t.rating?.let { "★ $it/10" }).joinToString(" · ")) },
                 trailingContent = { SourceBadge(t.source) },
-                modifier = Modifier.clickable { nav.navigate("title/${t.id}") },
+                modifier = modifier.clickable { nav.navigate("title/${t.id}") },
             )
         }
     }
