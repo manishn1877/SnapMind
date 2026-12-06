@@ -138,9 +138,15 @@ private fun textImage(vararg lines: String): Bitmap {
 class LaunchTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    private fun shell(cmd: String): String = try {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)).bufferedReader().readText()
+    } catch (e: Throwable) { "shell failed: $e" }
+
     private fun waitForText(text: String) {
         try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
-        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot(useUnmergedTree = true).printToString(25).take(3500), e) }
+        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot(useUnmergedTree = true).printToString(25).take(1500) +
+            "\nFocus: " + shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'").take(400) +
+            "\nLog: " + shell("logcat -d -t 60 *:E").take(3000), e) }
     }
 
     @Test fun opensAndNavigates() {
