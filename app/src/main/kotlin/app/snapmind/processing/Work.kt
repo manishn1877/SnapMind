@@ -93,7 +93,8 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
                 if (isStopped) return Result.retry()
                 try {
                     val result = ocr.read(applicationContext, Uri.parse(shot.uri))
-                    repo.ingest(shot.id, result.text, result.boxesJson(), result.hash, app.settings.current.noteMode)
+                    repo.ingest(shot.id, result.text, result.boxesJson(), result.hash, app.settings.current.noteMode,
+                        app.settings.current.confidenceThreshold.toDouble(), app.settings.current.detectVocabulary)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

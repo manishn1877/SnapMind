@@ -45,11 +45,11 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     val vocab = db.vocab()
 
     /** Stores OCR output and derived data. Safe to run again for the same screenshot. */
-    suspend fun ingest(shotId: Long, text: String, boxes: String, hash: Long, mode: NoteMode): Unit = db.withTransaction {
+    suspend fun ingest(shotId: Long, text: String, boxes: String, hash: Long, mode: NoteMode, threshold: Double = 0.5, vocabulary: Boolean = true): Unit = db.withTransaction {
         val shot = shots.get(shotId) ?: return@withTransaction
         val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
         val corrections = misc.corrections().associate { it.key to Category.from(it.category) }
-        val result = ConfidenceModel.classify(text, shot.displayName, analysis.watch, corrections, "shot:$shotId")
+        val result = ConfidenceModel.classify(text, shot.displayName, analysis.watch, corrections, "shot:$shotId", threshold)
         val category = if (shot.categoryManual) Category.from(shot.category) else result.category
         shots.putOcr(OcrResult(shotId, text, boxes, clock()))
         shots.update(shot.copy(category = category.name, ocrState = OcrState.DONE, dHash = hash, ocrError = null))
@@ -64,8 +64,8 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         found.forEach { saveLink(shotId, it) }
         reindex(shotId)
         when (mode) {
-            NoteMode.AUTOMATIC -> { applyAnalysis(shotId, analysis); applyVocab(shotId, text, analysis, true) }
-            NoteMode.SUGGESTION -> { propose(shotId, analysis); applyVocab(shotId, text, analysis, false) }
+            NoteMode.AUTOMATIC -> { applyAnalysis(shotId, analysis); if (vocabulary) applyVocab(shotId, text, analysis, true) }
+            NoteMode.SUGGESTION -> { propose(shotId, analysis); if (vocabulary) applyVocab(shotId, text, analysis, false) }
             NoteMode.MANUAL -> Unit
         }
     }

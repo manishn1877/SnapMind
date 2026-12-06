@@ -31,6 +31,8 @@ class SnapMindApp : Application() {
         super.onCreate()
         Notifications.createChannels(this)
         scope.launch { Work.ensureScheduled(this@SnapMindApp) }
+        app.snapmind.update.UpdateWorker.apply(this, settings.current.autoUpdateCheck)
+        scope.launch { repository.purgeOldTrash() }
     }
 }
 

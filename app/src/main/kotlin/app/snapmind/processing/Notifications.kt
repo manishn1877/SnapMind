@@ -31,12 +31,14 @@ object Notifications {
     const val DETECTED = "detected"
     const val REMINDERS = "reminders"
     const val BUBBLE = "bubble"
+    const val UPDATES = "updates"
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(DETECTED, "New screenshots", NotificationManager.IMPORTANCE_DEFAULT))
         manager.createNotificationChannel(NotificationChannel(REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH))
         manager.createNotificationChannel(NotificationChannel(BUBBLE, "Floating bubble", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(UPDATES, "App updates", NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun allowed(context: Context) = Build.VERSION.SDK_INT < 33 ||

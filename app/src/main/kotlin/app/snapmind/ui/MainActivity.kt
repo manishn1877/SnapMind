@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
                 app.scope.launch { toast(this@MainActivity, noteFor(this@MainActivity, shot)) }
             }
             ACTION_REMINDERS -> requests.value = OpenRequest("reminders")
+            else -> if (intent.getStringExtra("route") == "updates") requests.value = OpenRequest("updates")
         }
     }
 

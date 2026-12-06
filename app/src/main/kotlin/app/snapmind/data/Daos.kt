@@ -105,7 +105,7 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addLabel(l: NoteLabel)
     @Query("DELETE FROM note_label WHERE noteId = :note AND label = :label") suspend fun removeLabel(note: Long, label: String)
     @Query("DELETE FROM note_label WHERE noteId = :note") suspend fun clearLabels(note: Long)
-    @Query("UPDATE note_label SET label = :new WHERE label = :old") suspend fun renameLabel(old: String, new: String)
+    @Query("UPDATE note_label SET label = :newName WHERE label = :oldName") suspend fun renameLabel(oldName: String, newName: String)
     @Query("SELECT * FROM note") suspend fun all(): List<Note>
     @Query("SELECT * FROM note WHERE id = :id") fun observe(id: Long): Flow<Note?>
     @Query("SELECT * FROM note WHERE id = :id") suspend fun get(id: Long): Note?

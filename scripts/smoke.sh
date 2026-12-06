@@ -25,8 +25,9 @@ if adb logcat -d | grep -E "FATAL EXCEPTION" -A 20 | grep -q "app.snapmind"; the
   adb logcat -d | grep -E "FATAL EXCEPTION" -A 40
   exit 1
 fi
-if adb shell dumpsys package app.snapmind | grep -q "android.permission.INTERNET"; then
-  echo "The APK must not request INTERNET" && exit 1
+# INTERNET is requested only for opt-in GitHub update checks; make sure nothing else network-ish crept in.
+if adb shell dumpsys package app.snapmind | grep -q -E "ACCESS_FINE_LOCATION|READ_CONTACTS|RECORD_AUDIO|READ_SMS"; then
+  echo "Unexpected sensitive permission requested" && exit 1
 fi
 adb logcat -d | grep -E "SnapMind" | tail -20 || true
 echo "Smoke test passed"

@@ -20,6 +20,18 @@ data class Prefs(
     val notifyOnScreenshot: Boolean = true,
     val bubbleAction: Boolean = false,
     val initialScanDone: Boolean = false,
+    /** 0 = system/dynamic colours, 1.. = a fixed accent from [Accents]. */
+    val accent: Int = 0,
+    val compact: Boolean = false,
+    val reduceAnimations: Boolean = false,
+    /** Classifications below this confidence go to the review queue. */
+    val confidenceThreshold: Float = 0.5f,
+    val detectVocabulary: Boolean = true,
+    val autoUpdateCheck: Boolean = false,
+    val includePrerelease: Boolean = false,
+    val lastUpdateCheck: Long = 0,
+    val notifiedVersion: String = "",
+    val notesSort: String = "UPDATED",
 )
 
 class Settings(context: Context) {
@@ -36,6 +48,16 @@ class Settings(context: Context) {
         notifyOnScreenshot = store.getBoolean("notify", true),
         bubbleAction = store.getBoolean("bubble", false),
         initialScanDone = store.getBoolean("initialScanDone", false),
+        accent = store.getInt("accent", 0).coerceIn(0, 5),
+        compact = store.getBoolean("compact", false),
+        reduceAnimations = store.getBoolean("reduceAnimations", false),
+        confidenceThreshold = store.getFloat("confidence", 0.5f).coerceIn(0.2f, 0.9f),
+        detectVocabulary = store.getBoolean("detectVocabulary", true),
+        autoUpdateCheck = store.getBoolean("autoUpdateCheck", false),
+        includePrerelease = store.getBoolean("includePrerelease", false),
+        lastUpdateCheck = store.getLong("lastUpdateCheck", 0),
+        notifiedVersion = store.getString("notifiedVersion", "") ?: "",
+        notesSort = store.getString("notesSort", "UPDATED") ?: "UPDATED",
     )
 
     @Synchronized
@@ -49,6 +71,10 @@ class Settings(context: Context) {
             .putBoolean("notify", p.notifyOnScreenshot)
             .putBoolean("bubble", p.bubbleAction)
             .putBoolean("initialScanDone", p.initialScanDone)
+            .putInt("accent", p.accent).putBoolean("compact", p.compact).putBoolean("reduceAnimations", p.reduceAnimations)
+            .putFloat("confidence", p.confidenceThreshold).putBoolean("detectVocabulary", p.detectVocabulary)
+            .putBoolean("autoUpdateCheck", p.autoUpdateCheck).putBoolean("includePrerelease", p.includePrerelease)
+            .putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort)
             .apply()
         state.value = p
     }
