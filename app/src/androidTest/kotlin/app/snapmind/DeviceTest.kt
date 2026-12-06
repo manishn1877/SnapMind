@@ -140,7 +140,7 @@ class LaunchTest {
 
     private fun waitForText(text: String) {
         try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
-        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot(useUnmergedTree = true).printToString(Int.MAX_VALUE).take(3500), e) }
+        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot(useUnmergedTree = true).printToString(25).take(3500), e) }
     }
 
     @Test fun opensAndNavigates() {
