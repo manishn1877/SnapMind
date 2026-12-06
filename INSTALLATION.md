@@ -25,7 +25,7 @@ physical phone, and no other Android version. Release APK sizes: arm64 about 15 
 | Foreground service (special use) | Keeps the bubble on screen | - |
 | Boot, wake lock, network state (added by libraries) | WorkManager scheduling | - |
 
-`INTERNET` is removed from the manifest.
+`INTERNET` and `REQUEST_INSTALL_PACKAGES` are used only for in-app updates from GitHub Releases (see docs/UPDATES.md).
 
 ## Background limits
 Detection uses WorkManager content triggers. Android and phone makers may delay them. After

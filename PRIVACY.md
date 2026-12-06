@@ -1,7 +1,9 @@
 # Privacy
 
-* The manifest removes `INTERNET`. The CI smoke test confirms the installed release APK does not
-  request it.
+* `INTERNET` is declared for one purpose: checking GitHub Releases for a new SnapMind and downloading it.
+  It happens only when you tap "Check for updates", or daily if you switch that on (off by default).
+  Only a plain HTTPS request to GitHub is made; no screenshots, text, notes or identifiers are sent.
+  Cleartext traffic is disabled. See docs/UPDATES.md.
 * No accounts, analytics, crash reporting or API keys.
 * Cloud backup and device transfer of app data are disabled.
 * New-screenshot notices contain no screenshot text. Reminder titles are hidden on the lock screen.

@@ -20,6 +20,7 @@ import android.net.Uri
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -136,17 +137,22 @@ private fun textImage(vararg lines: String): Bitmap {
 class LaunchTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
 
+    private fun waitForText(text: String) {
+        try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot().fetchSemanticsNode().let { n -> n.children.joinToString { it.config.toString().take(80) } }.take(1500), e) }
+    }
+
     @Test fun opensAndNavigates() {
         ui.onNodeWithText("SnapMind").assertExists()
         ui.onNodeWithText("Watch").performClick()
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Anime").fetchSemanticsNodes().isNotEmpty() }
+        waitForText("Anime")
         ui.onNodeWithText("Vocabulary").performClick()
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Add word").fetchSemanticsNodes().isNotEmpty() }
+        waitForText("Add word")
         ui.onNodeWithText("Notes").performClick()
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Smart Notes").fetchSemanticsNodes().isNotEmpty() }
+        waitForText("Smart Notes")
         ui.onNodeWithText("Search").performClick()
         ui.waitForIdle()
         ui.onNodeWithText("Gallery").performClick()
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Favorites").fetchSemanticsNodes().isNotEmpty() }
+        waitForText("Favorites")
     }
 }

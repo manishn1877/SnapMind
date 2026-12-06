@@ -54,7 +54,7 @@ object UpdateCheck {
 
     /** Picks the APK for this device: its first supported ABI, otherwise the universal build. */
     fun pickApk(assetNames: List<String>, supportedAbis: List<String>): String? {
-        val apks = assetNames.filter { it.endsWith(".apk", ignoreCase = true) }
+        val apks = assetNames.filter { it.endsWith(".apk", ignoreCase = true) && !it.contains("debug", ignoreCase = true) }
         for (abi in supportedAbis) apks.firstOrNull { it.contains(abi, ignoreCase = true) }?.let { return it }
         return apks.firstOrNull { it.contains("universal", ignoreCase = true) }
     }

@@ -23,7 +23,7 @@ on the device and turns them into searchable text, links, notes and watchlists.
 | **Organises** | Gallery, collections, tags, favourites, optional floating bubble |
 | **Searches** | Text, titles, links, tags, and phrases such as "anime I haven't watched" |
 | **Edits** | Crop, rotate, annotate, redact, stitch, collage, PDF; originals are never overwritten |
-| **Stays private** | No internet permission, no accounts, no analytics |
+| **Stays private** | No accounts, no analytics; internet is used only for opt-in update checks to GitHub |
 
 [FEATURES.md](FEATURES.md) says which of these are tested, which are only built, and what is missing.
 

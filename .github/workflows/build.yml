@@ -25,19 +25,45 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SNAPMIND_KEYSTORE_B64 }}
+          KS_PASSWORD: ${{ secrets.SNAPMIND_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.SNAPMIND_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SNAPMIND_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/snapmind.jks"
+            {
+              echo "SNAPMIND_KEYSTORE=$RUNNER_TEMP/snapmind.jks"
+              echo "SNAPMIND_KEYSTORE_PASSWORD=$KS_PASSWORD"
+              echo "SNAPMIND_KEY_ALIAS=$KS_ALIAS"
+              echo "SNAPMIND_KEY_PASSWORD=${KEY_PASSWORD:-$KS_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "Signing release APKs with the project key"
+          else
+            echo "::warning::No SNAPMIND_KEYSTORE_B64 secret. Release APKs are signed with a throwaway debug key and cannot update a build signed with the real key. See docs/UPDATES.md."
+          fi
       - name: Unit tests and APKs
         run: ./gradlew :core:test :app:assembleDebug :app:assembleRelease --stacktrace --console=plain
       - name: Android lint
         run: ./gradlew :app:lintDebug --console=plain
       - name: Collect APKs and checksums
         run: |
-          mkdir dist
-          cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk dist/
+          VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          mkdir -p dist debug-apks
+          cp app/build/outputs/apk/debug/*.apk debug-apks/
+          for f in app/build/outputs/apk/release/*-release.apk; do
+            abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            cp "$f" "dist/SnapMind-$VER-$abi.apk"
+          done
           cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l
       - uses: actions/upload-artifact@v4
         with:
           name: snapmind-apks
-          path: dist/
+          path: |
+            dist/
+            debug-apks/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

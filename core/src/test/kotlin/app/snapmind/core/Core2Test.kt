@@ -26,6 +26,7 @@ class Core2Test {
         assertEquals(names[0], UpdateCheck.pickApk(names, listOf("arm64-v8a", "armeabi-v7a")))
         assertEquals(names[2], UpdateCheck.pickApk(names, listOf("mips")))
         assertNull(UpdateCheck.pickApk(listOf("notes.txt"), listOf("arm64-v8a")))
+        assertNull(UpdateCheck.pickApk(listOf("app-arm64-v8a-debug.apk"), listOf("arm64-v8a")))
     }
     @Test fun checksums() {
         val hex = "a".repeat(64)
