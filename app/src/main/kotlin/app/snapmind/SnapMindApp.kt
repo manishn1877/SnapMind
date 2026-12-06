@@ -1,6 +1,7 @@
 package app.snapmind
 
 import android.app.Application
+import app.snapmind.update.UpdateWorker
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
@@ -31,7 +32,7 @@ class SnapMindApp : Application() {
         super.onCreate()
         Notifications.createChannels(this)
         scope.launch { Work.ensureScheduled(this@SnapMindApp) }
-        app.snapmind.update.UpdateWorker.apply(this, settings.current.autoUpdateCheck)
+        UpdateWorker.apply(this, settings.current.autoUpdateCheck)
         scope.launch { repository.purgeOldTrash() }
     }
 }

@@ -36,6 +36,7 @@ import app.snapmind.core.NoteContent
 import app.snapmind.core.NoteKind
 import app.snapmind.data.Link
 import app.snapmind.data.Note
+import app.snapmind.data.NoteLabel
 import app.snapmind.data.NoteItem
 import app.snapmind.data.Reminder
 import app.snapmind.data.Screenshot
@@ -54,7 +55,7 @@ fun NoteScreen(nav: NavHostController, id: Long) {
     val items by live(emptyList<NoteItem>(), id) { repo.notes.observeItems(id) }
     val sources by live(emptyList<Screenshot>(), id) { repo.notes.sources(id) }
     val links by live(emptyList<Link>(), id) { repo.links.forNote(id) }
-    val noteLabels by live(emptyList<app.snapmind.data.NoteLabel>(), id) { repo.notes.observeLabels() }
+    val noteLabels by live(emptyList<NoteLabel>(), id) { repo.notes.observeLabels() }
     val labelsText = noteLabels.filter { it.noteId == id }.joinToString(", ") { it.label }
     var dialog by remember { mutableStateOf("") }
     var editingItem by remember { mutableStateOf<NoteItem?>(null) }

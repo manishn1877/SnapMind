@@ -1,6 +1,8 @@
 package app.snapmind.ui
 
 import androidx.compose.foundation.clickable
+import app.snapmind.core.LinkExtractor
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -168,10 +170,10 @@ fun TitleEditorScreen(nav: NavHostController, initialKind: String) {
     var status by rememberSaveable { mutableStateOf(WatchStatus.PLANNED.name) }
     var error by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Add title") }, navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back") } }, actions = {
+        TopAppBar(title = { Text("Add title") }, navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }, actions = {
             TextButton(enabled = title.isNotBlank(), onClick = {
                 val y = year.trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull()?.takeIf { v -> v in 1870..2100 } ?: run { error = "Enter a year like 2019"; return@TextButton } }
-                val l = link.trim().takeIf { it.isNotEmpty() }?.let { app.snapmind.core.LinkExtractor.normalizeWeb(it)?.value ?: run { error = "That does not look like a web link"; return@TextButton } } ?: ""
+                val l = link.trim().takeIf { it.isNotEmpty() }?.let { LinkExtractor.normalizeWeb(it)?.value ?: run { error = "That does not look like a web link"; return@TextButton } } ?: ""
                 app.scope.launch {
                     val id = app.repository.createTitle(title, MediaKind.from(kind), null, DataSource.USER, y, genre.trim(), l)
                     val st = WatchStatus.from(status)

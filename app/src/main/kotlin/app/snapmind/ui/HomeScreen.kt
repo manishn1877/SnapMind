@@ -1,6 +1,7 @@
 package app.snapmind.ui
 
 import android.net.Uri
+import app.snapmind.core.Category
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -146,7 +147,7 @@ fun SuggestionCard(s: Suggestion, onSource: () -> Unit) {
                 when (s.type) {
                     SuggestionType.TITLE -> "Add to ${MediaKind.from(s.kind).listName}" + (possible?.let { ". Is this the same as “${it.title}”?" } ?: "")
                     SuggestionType.VOCAB -> "Add word: ${s.body}"
-                    SuggestionType.CATEGORY -> "Classify as ${app.snapmind.core.Category.from(s.kind).label}" + if (s.body.isNotBlank()) " (or ${s.body}?)" else ""
+                    SuggestionType.CATEGORY -> "Classify as ${Category.from(s.kind).label}" + if (s.body.isNotBlank()) " (or ${s.body}?)" else ""
                     else -> "New ${s.kind.lowercase()} note"
                 },
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,

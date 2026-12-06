@@ -1,6 +1,7 @@
 package app.snapmind.ui
 
 import androidx.compose.foundation.clickable
+import app.snapmind.core.LinkExtractor
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -108,7 +109,7 @@ fun TitleScreen(nav: NavHostController, id: Long) {
         "year" -> TextPrompt("Year", t.year?.toString().orEmpty(), "e.g. 2019", onDismiss = { dialog = "" }) { v -> v.toIntOrNull()?.takeIf { it in 1870..2100 }?.let { save(t.copy(year = it)) } ?: toast(app, "Enter a year like 2019") }
         "genre" -> TextPrompt("Genre", t.genre, onDismiss = { dialog = "" }) { save(t.copy(genre = it)) }
         "link" -> TextPrompt("Source link", label = "https://…", onDismiss = { dialog = "" }) { v ->
-            val ok = app.snapmind.core.LinkExtractor.normalizeWeb(v)
+            val ok = LinkExtractor.normalizeWeb(v)
             if (ok == null) toast(app, "That does not look like a web link") else save(t.copy(sourceLink = ok.value))
         }
         "linkmenu" -> {

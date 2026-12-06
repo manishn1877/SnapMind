@@ -64,6 +64,7 @@ import app.snapmind.core.NoteKind
 import app.snapmind.data.Note
 import app.snapmind.data.NoteItem
 import app.snapmind.data.NoteLabel
+import app.snapmind.data.Screenshot
 import app.snapmind.data.Suggestion
 import app.snapmind.data.SuggestionType
 import kotlinx.coroutines.launch
@@ -280,7 +281,7 @@ fun NewNoteScreen(nav: NavHostController, kindName: String) {
     var attach by remember { mutableStateOf<Long?>(null) }
     var picking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val shots by live(emptyList<app.snapmind.data.Screenshot>()) { app.repository.shots.visible() }
+    val shots by live(emptyList<Screenshot>()) { app.repository.shots.visible() }
 
     val canSave = title.isNotBlank() || body.isNotBlank() || url.isNotBlank() || items.any { it.isNotBlank() }
     Scaffold(topBar = {
