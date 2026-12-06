@@ -157,7 +157,7 @@ class LaunchTest {
         ui.onNodeWithText("Watch").performClick()
         waitForText("Anime")
         ui.onNodeWithText("Vocabulary").performClick()
-        waitForText("Add word")
+        waitForText("Flashcards")
         ui.onNodeWithText("Notes").performClick()
         waitForText("Smart Notes")
         ui.onNodeWithText("Search").performClick()
