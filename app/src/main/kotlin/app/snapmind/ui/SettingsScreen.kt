@@ -115,8 +115,19 @@ fun SettingsScreen(nav: NavHostController) {
         item { SectionTitle("Appearance") }
         item { ListItem(headlineContent = { Text("Theme") }, supportingContent = { Text(prefs.theme.name.lowercase().replaceFirstChar { it.uppercase() }) }, modifier = Modifier.clickable { dialog = "theme" }) }
         item { ListItem(headlineContent = { Text("Dynamic colour (Android 12+)") }, trailingContent = { Switch(prefs.dynamicColor, { on -> app.settings.update { it.copy(dynamicColor = on) } }) }) }
+        item { ListItem(headlineContent = { Text("Accent colour") }, supportingContent = { Text(Accents[prefs.accent]) }, modifier = Modifier.clickable { dialog = "accent" }) }
+        item { ListItem(headlineContent = { Text("Compact layout") }, supportingContent = { Text("Tighter spacing in lists and note cards.") }, trailingContent = { Switch(prefs.compact, { on -> app.settings.update { it.copy(compact = on) } }) }) }
+        item { ListItem(headlineContent = { Text("Reduce animations") }, supportingContent = { Text("Stops loading shimmer and decorative motion.") }, trailingContent = { Switch(prefs.reduceAnimations, { on -> app.settings.update { it.copy(reduceAnimations = on) } }) }) }
+        item { SectionTitle("Text recognition and intelligence") }
+        item { ListItem(headlineContent = { Text("How sure before SnapMind decides") }, supportingContent = { Text(when { prefs.confidenceThreshold >= 0.65f -> "Strict · asks more often"; prefs.confidenceThreshold <= 0.4f -> "Relaxed · asks less often"; else -> "Balanced" } + ". Unsure items wait in the review queue."), modifier = Modifier.clickable { dialog = "confidence" }) }
+        item { ListItem(headlineContent = { Text("Find vocabulary words") }, supportingContent = { Text("Saves only clear word-and-meaning pairs.") }, trailingContent = { Switch(prefs.detectVocabulary, { on -> app.settings.update { it.copy(detectVocabulary = on) } }) }) }
+        item { ListItem(headlineContent = { Text("Review queue") }, supportingContent = { Text("Items SnapMind was unsure about.") }, modifier = Modifier.clickable { nav.navigate("review") }) }
+        item { ListItem(headlineContent = { Text("Forget my corrections") }, supportingContent = { Text("Future processing will no longer follow the categories and types you chose.") }, modifier = Modifier.clickable { dialog = "forget" }) }
+        item { SectionTitle("Updates") }
+        item { ListItem(headlineContent = { Text("App updates") }, supportingContent = { Text("Installed ${app.packageManager.getPackageInfo(app.packageName, 0).versionName}. Check GitHub Releases.") }, modifier = Modifier.clickable { nav.navigate("updates") }) }
         item { SectionTitle("Privacy and data") }
-        item { Text("Screenshots and text stay on this device. SnapMind has no internet permission, no accounts and no analytics. Opening or sharing something hands it to the app you choose.", Modifier.padding(horizontal = 16.dp)) }
+        item { Text("Screenshots, text and notes stay on this device. SnapMind has no accounts and no analytics. The internet permission is used only to check GitHub for app updates when you ask (or switch on daily checks). Opening or sharing something hands it to the app you choose.", Modifier.padding(horizontal = 16.dp)) }
+        item { ListItem(headlineContent = { Text("App permissions") }, supportingContent = { Text("Photos, notifications and overlay are managed in Android settings.") }, modifier = Modifier.clickable { startSafely(context, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }) }
         item { ListItem(headlineContent = { Text("Export my data") }, supportingContent = { Text("Notes, watchlists, collections, tags, links, reminders. Images are not included.") }, modifier = Modifier.clickable { export.launch("snapmind-backup.json") }) }
         item { ListItem(headlineContent = { Text("Restore from backup") }, supportingContent = { Text("Merges with what is here.") }, modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) }
         item { ListItem(headlineContent = { Text("Delete recognised text") }, supportingContent = { Text("Clears the OCR cache and text search. Notes and watchlists are kept.") }, modifier = Modifier.clickable { dialog = "clear" }) }
@@ -125,6 +136,11 @@ fun SettingsScreen(nav: NavHostController) {
         item { ListItem(headlineContent = { Text("About") }, supportingContent = { Text("SnapMind ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · Apache-2.0 · Text recognition by Google ML Kit, on device") }) }
     }
     when (dialog) {
+        "accent" -> Choose("Accent colour", Accents.mapIndexed { i, name -> name to { app.settings.update { it.copy(accent = i, dynamicColor = i == 0) } } }, { dialog = "" })
+        "confidence" -> Choose("How sure before SnapMind decides", listOf("Strict" to 0.7f, "Balanced" to 0.5f, "Relaxed" to 0.35f).map { (n, v) -> n to { app.settings.update { it.copy(confidenceThreshold = v) } } }, { dialog = "" })
+        "forget" -> Confirm("Forget corrections?", "Categories and types you chose stop being applied to new screenshots. Existing items are unchanged.", "Forget", { dialog = "" }) {
+            app.scope.launch { repo.misc.corrections().forEach { repo.misc.deleteCorrection(it.key) }; toast(app, "Corrections forgotten") }
+        }
         "theme" -> Choose("Theme", ThemeMode.entries.map { m -> m.name.lowercase().replaceFirstChar { it.uppercase() } to { app.settings.update { it.copy(theme = m) } } }, { dialog = "" })
         "clear" -> Confirm("Delete recognised text?", "Searching by screenshot text stops working until the text is read again.", "Delete", { dialog = "" }) {
             Work.cancelReading(app)

@@ -42,63 +42,6 @@ import app.snapmind.data.WatchlistEntry
 import kotlinx.coroutines.launch
 
 @Composable
-fun WatchlistScreen(nav: NavHostController) {
-    val app = appContext()
-    val repo = app.repository
-    val titles by live(emptyList<MediaTitle>()) { repo.watch.observeAll() }
-    val lists by live(emptyList<Watchlist>()) { repo.watch.observeLists() }
-    val entries by live(emptyList<WatchlistEntry>()) { repo.watch.observeEntries() }
-    val suggestions by live(emptyList<Suggestion>()) { repo.misc.suggestions() }
-    var listId by rememberSaveable { mutableStateOf(0L) }
-    var status by rememberSaveable { mutableStateOf("ALL") }
-    var dialog by remember { mutableStateOf("") }
-    var newKind by remember { mutableStateOf(MediaKind.ANIME) }
-    val inList = if (listId == 0L) null else entries.filter { it.listId == listId }.map { it.titleId }.toSet()
-    val shown = titles.filter { (inList == null || it.id in inList) && (status == "ALL" || it.status == status) }
-    val proposed = suggestions.filter { it.type == SuggestionType.TITLE }
-
-    ListPage("Watchlist", floating = { FloatingActionButton(onClick = { dialog = "kind" }) { Icon(Icons.Filled.Add, "Add title") } }) {
-        item {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(listId == 0L, { listId = 0 }, { Text("Everything") })
-                lists.forEach { l -> FilterChip(listId == l.id, { listId = l.id }, { Text(l.name) }) }
-                TextButton(onClick = { dialog = "list" }) { Text("+ List") }
-            }
-        }
-        item {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(status == "ALL", { status = "ALL" }, { Text("Any status") })
-                WatchStatus.entries.forEach { s -> FilterChip(status == s.name, { status = s.name }, { Text(s.label) }) }
-            }
-        }
-        if (proposed.isNotEmpty()) {
-            item { SectionTitle("Waiting for your approval (${proposed.size})") }
-            item { TextButton(onClick = { app.scope.launch { proposed.filter { it.possibleTitleId == null }.forEach { repo.accept(it) } } }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Add all clear ones") } }
-            items(proposed, key = { "s${it.id}" }) { SuggestionCard(it) { nav.openShot(it.screenshotId, listOf(it.screenshotId)) } }
-        }
-        if (shown.isEmpty()) item { Empty("No titles here. Screenshots of anime, film, show, book or game lists add entries, or tap +.") }
-        items(shown, key = { it.id }) { t ->
-            ListItem(
-                leadingContent = {
-                    Checkbox(
-                        checked = t.status == WatchStatus.COMPLETED.name,
-                        onCheckedChange = { on -> app.scope.launch { repo.setStatus(t.id, if (on) WatchStatus.COMPLETED else WatchStatus.PLANNED) } },
-                    )
-                },
-                headlineContent = { Text(t.title, textDecoration = if (t.status == WatchStatus.COMPLETED.name) TextDecoration.LineThrough else null) },
-                supportingContent = { Text(listOfNotNull(MediaKind.from(t.kind).label, WatchStatus.from(t.status).label, t.rating?.let { "★ $it/10" }).joinToString(" · ")) },
-                modifier = Modifier.clickable { nav.navigate("title/${t.id}") },
-            )
-        }
-    }
-    when (dialog) {
-        "kind" -> Choose("What are you adding?", MediaKind.entries.map { k -> k.label to { newKind = k; dialog = "title" } }, { if (dialog == "kind") dialog = "" })
-        "title" -> TextPrompt("Add ${newKind.label.lowercase()}", label = "Title", onDismiss = { dialog = "" }) { name -> app.scope.launch { repo.createTitle(name, newKind) } }
-        "list" -> TextPrompt("New list", label = "Name", onDismiss = { dialog = "" }) { name -> app.scope.launch { repo.ensureList(name, MediaKind.MOVIE) } }
-    }
-}
-
-@Composable
 fun TitleScreen(nav: NavHostController, id: Long) {
     val app = appContext()
     val repo = app.repository
@@ -124,6 +67,11 @@ fun TitleScreen(nav: NavHostController, id: Long) {
             }
         }
         item { ListItem(headlineContent = { Text("Title") }, supportingContent = { Text(t.title) }, modifier = Modifier.clickable { dialog = "rename" }) }
+        item { ListItem(headlineContent = { Text("Type") }, supportingContent = { Text(MediaKind.from(t.kind).label) }, trailingContent = { SourceBadge(t.source) }, modifier = Modifier.clickable { dialog = "kind" }) }
+        item { ListItem(headlineContent = { Text("Year") }, supportingContent = { Text(t.year?.toString() ?: "Not set") }, modifier = Modifier.clickable { dialog = "year" }) }
+        item { ListItem(headlineContent = { Text("Genre") }, supportingContent = { Text(t.genre.ifBlank { "Not set" }) }, modifier = Modifier.clickable { dialog = "genre" }) }
+        item { ListItem(headlineContent = { Text("Source link") }, supportingContent = { Text(t.sourceLink.ifBlank { "Not set" }) }, modifier = Modifier.clickable { dialog = if (t.sourceLink.isBlank()) "link" else "linkmenu" }) }
+        item { ListItem(headlineContent = { Text("Started") }, supportingContent = { Text(t.startedAt?.let(::formatDate) ?: "Not set") }) }
         item { ListItem(headlineContent = { Text("Rating") }, supportingContent = { Text(t.rating?.let { "$it / 10" } ?: "Not rated") }, modifier = Modifier.clickable { dialog = "rating" }) }
         item { ListItem(headlineContent = { Text("Completion date") }, supportingContent = { Text(t.completedAt?.let(::formatDate) ?: "Not set") }, modifier = Modifier.clickable { dialog = "date" }) }
         item { ListItem(headlineContent = { Text("Personal notes") }, supportingContent = { Text(t.notes.ifBlank { "Tap to write" }) }, modifier = Modifier.clickable { dialog = "notes" }) }
@@ -139,6 +87,7 @@ fun TitleScreen(nav: NavHostController, id: Long) {
         item {
             Row(Modifier.padding(horizontal = 8.dp)) {
                 TextButton(onClick = { dialog = "move" }) { Text("Move") }
+                TextButton(onClick = { dialog = "merge" }) { Text("Merge into…") }
                 TextButton(onClick = { dialog = "remind" }) { Text("Remind me") }
                 TextButton(onClick = { dialog = "delete" }) { Text("Delete") }
             }
@@ -153,6 +102,24 @@ fun TitleScreen(nav: NavHostController, id: Long) {
         }
     }
     when (dialog) {
+        "kind" -> Choose("What is this?", MediaKind.entries.map { k -> k.label to { app.scope.launch { repo.correctTitleKind(id, k) }; Unit } }, { dialog = "" }) {
+            Text("Your choice is remembered for future screenshots.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        }
+        "year" -> TextPrompt("Year", t.year?.toString().orEmpty(), "e.g. 2019", onDismiss = { dialog = "" }) { v -> v.toIntOrNull()?.takeIf { it in 1870..2100 }?.let { save(t.copy(year = it)) } ?: toast(app, "Enter a year like 2019") }
+        "genre" -> TextPrompt("Genre", t.genre, onDismiss = { dialog = "" }) { save(t.copy(genre = it)) }
+        "link" -> TextPrompt("Source link", label = "https://…", onDismiss = { dialog = "" }) { v ->
+            val ok = app.snapmind.core.LinkExtractor.normalizeWeb(v)
+            if (ok == null) toast(app, "That does not look like a web link") else save(t.copy(sourceLink = ok.value))
+        }
+        "linkmenu" -> {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Choose(t.sourceLink, listOf("Open (asks first)" to { dialog = "openlink" }, "Copy" to { copyText(context, t.sourceLink) }, "Change" to { dialog = "link" }, "Remove" to { save(t.copy(sourceLink = "")) }), { if (dialog == "linkmenu") dialog = "" })
+        }
+        "openlink" -> {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Confirm("Open this link?", t.sourceLink, "Open", { dialog = "" }) { startSafely(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(t.sourceLink))) }
+        }
+        "merge" -> Choose("Merge “${t.title}” into", titles.filter { it.id != id }.take(40).map { o -> o.title to { app.scope.launch { repo.mergeTitles(id, o.id) }; nav.popBackStack(); Unit } }, { dialog = "" })
         "rename" -> TextPrompt("Edit title", t.title, onDismiss = { dialog = "" }) { save(t.copy(title = it)) }
         "notes" -> TextPrompt("Personal notes", t.notes, multiline = true, onDismiss = { dialog = "" }) { save(t.copy(notes = it)) }
         "rating" -> Choose("Rating", listOf<Pair<String, () -> Unit>>("No rating" to { save(t.copy(rating = null)) }) + (10 downTo 1).map { r -> "$r / 10" to { save(t.copy(rating = r)) } }, { dialog = "" })

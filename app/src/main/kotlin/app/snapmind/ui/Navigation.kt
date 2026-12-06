@@ -41,7 +41,7 @@ private val tabs = listOf(
     Triple("home", "Home", Icons.Filled.Home),
     Triple("gallery", "Gallery", Icons.Filled.PhotoLibrary),
     Triple("notes", "Notes", Icons.Filled.Description),
-    Triple("watchlist", "Watchlist", Icons.Filled.Checklist),
+    Triple("watchlist", "Watch", Icons.Filled.Checklist),
     Triple("search", "Search", Icons.Filled.Search),
 )
 
@@ -89,6 +89,12 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
             composable("editor/{id}", long) { EditorScreen(nav, it.arguments!!.getLong("id")) }
             composable("note/{id}", long) { NoteScreen(nav, it.arguments!!.getLong("id")) }
             composable("title/{id}", long) { TitleScreen(nav, it.arguments!!.getLong("id")) }
+            composable("titleedit/{kind}") { TitleEditorScreen(nav, it.arguments?.getString("kind").orEmpty()) }
+            composable("newnote/{kind}") { NewNoteScreen(nav, it.arguments?.getString("kind").orEmpty()) }
+            composable("vocabedit/{id}", long) { VocabEditorScreen(nav, it.arguments!!.getLong("id")) }
+            composable("flashcards") { FlashcardsScreen(nav) }
+            composable("review") { ReviewScreen(nav) }
+            composable("updates") { UpdatesScreen(nav) }
         }
     }
 }

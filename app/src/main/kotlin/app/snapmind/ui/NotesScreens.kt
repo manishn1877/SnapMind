@@ -46,35 +46,6 @@ import kotlinx.coroutines.launch
 private val Note.content get() = NoteContent(generated, userText)
 
 @Composable
-fun NotesScreen(nav: NavHostController) {
-    val app = appContext()
-    val repo = app.repository
-    val notes by live(emptyList<Note>()) { repo.notes.observeAll() }
-    val suggestions by live(emptyList<Suggestion>()) { repo.misc.suggestions() }
-    var creating by remember { mutableStateOf(false) }
-    val proposed = suggestions.filter { it.type == SuggestionType.NOTE }
-    ListPage("Smart Notes", floating = { FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "New note") } }) {
-        if (proposed.isNotEmpty()) {
-            item { SectionTitle("Proposed") }
-            items(proposed, key = { "s${it.id}" }) { SuggestionCard(it) { nav.openShot(it.screenshotId, listOf(it.screenshotId)) } }
-            item { SectionTitle("Your notes") }
-        }
-        if (notes.isEmpty()) item { Empty("Notes made from screenshots appear here. Open a screenshot and tap the note button, or choose a note mode in Settings.") }
-        items(notes, key = { it.id }) { n ->
-            ListItem(
-                overlineContent = { Text(NoteKind.from(n.kind).label + if (n.content.isEdited) " · edited by you" else "") },
-                headlineContent = { Text(n.title, maxLines = 2) },
-                supportingContent = { Text(n.content.visible, maxLines = 2) },
-                modifier = Modifier.clickable { nav.navigate("note/${n.id}") },
-            )
-        }
-    }
-    if (creating) TextPrompt("New note", label = "Title", onDismiss = { creating = false }) { title ->
-        app.scope.launch { val id = repo.createNote(title, ""); nav.navigate("note/$id") }
-    }
-}
-
-@Composable
 fun NoteScreen(nav: NavHostController, id: Long) {
     val context = LocalContext.current
     val app = appContext()
@@ -83,6 +54,8 @@ fun NoteScreen(nav: NavHostController, id: Long) {
     val items by live(emptyList<NoteItem>(), id) { repo.notes.observeItems(id) }
     val sources by live(emptyList<Screenshot>(), id) { repo.notes.sources(id) }
     val links by live(emptyList<Link>(), id) { repo.links.forNote(id) }
+    val noteLabels by live(emptyList<app.snapmind.data.NoteLabel>(), id) { repo.notes.observeLabels() }
+    val labelsText = noteLabels.filter { it.noteId == id }.joinToString(", ") { it.label }
     var dialog by remember { mutableStateOf("") }
     var editingItem by remember { mutableStateOf<NoteItem?>(null) }
     var link by remember { mutableStateOf<Link?>(null) }
@@ -102,13 +75,13 @@ fun NoteScreen(nav: NavHostController, id: Long) {
         }
         items(items, key = { "i${it.id}" }) { item ->
             ListItem(
-                leadingContent = { Checkbox(item.checked, { checked -> app.scope.launch { repo.notes.updateItem(item.copy(checked = checked)) } }) },
+                leadingContent = { Checkbox(item.checked, { app.scope.launch { repo.toggleItem(item) } }) },
                 headlineContent = { Text(item.text, textDecoration = if (item.checked) TextDecoration.LineThrough else null) },
                 trailingContent = { IconButton(onClick = { app.scope.launch { repo.notes.deleteItem(item) } }) { Icon(Icons.Filled.Close, "Delete item") } },
                 modifier = Modifier.clickable { editingItem = item },
             )
         }
-        item { SectionTitle(if (content.isEdited) "Your text" else "Generated from screenshots (OCR, please verify)") }
+        item { SectionTitle(if (n.source == "USER") "Your note" else if (content.isEdited) "Your text" else "Generated from screenshots (OCR, please verify)") }
         item { SelectionContainer { Text(content.visible.ifBlank { "Nothing written yet." }, Modifier.padding(horizontal = 16.dp)) } }
         if (content.hasNewerGeneratedText && n.generated.isNotBlank()) {
             item { TextButton(onClick = { showGenerated = !showGenerated }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(if (showGenerated) "Hide generated text" else "Show generated text") } }
@@ -134,9 +107,16 @@ fun NoteScreen(nav: NavHostController, id: Long) {
         "title" -> TextPrompt("Rename", n.title, onDismiss = { dialog = "" }) { app.scope.launch { repo.editNote(n.id, it, n.userText) } }
         "item" -> TextPrompt("New checkbox", onDismiss = { dialog = "" }) { text -> app.scope.launch { repo.notes.insertItem(NoteItem(noteId = n.id, text = text, position = (items.maxOfOrNull { it.position } ?: -1) + 1)) } }
         "remind" -> RemindDialog(Reminder(title = n.title, noteId = n.id, dueAt = 0)) { dialog = "" }
-        "delete" -> Confirm("Delete note?", "The source screenshots are kept.", "Delete", { dialog = "" }) { app.scope.launch { repo.notes.delete(n) }; nav.popBackStack() }
+        "delete" -> Confirm("Move note to trash?", "You can restore it from Smart Notes > Trash for 30 days. Source screenshots are kept.", "Move to trash", { dialog = "" }) { app.scope.launch { repo.trash(listOf(n.id)) }; nav.popBackStack() }
+        "labels" -> TextPrompt("Labels", labelsText, label = "Comma-separated", onDismiss = { dialog = "" }) { app.scope.launch { repo.setLabels(n.id, it.split(',')) } }
+        "color" -> Choose("Colour", NoteColors.names.mapIndexed { i, name -> name to { app.scope.launch { repo.setColor(listOf(n.id), i) } } }, { dialog = "" })
         "menu" -> {
             val options = mutableListOf<Pair<String, () -> Unit>>(
+                (if (n.pinned) "Unpin" else "Pin") to { app.scope.launch { repo.setPinned(listOf(n.id), !n.pinned) } },
+                (if (n.archived) "Restore from archive" else "Archive") to { app.scope.launch { repo.setArchived(listOf(n.id), !n.archived) } },
+                "Labels" to { dialog = "labels" },
+                "Colour" to { dialog = "color" },
+                "Duplicate" to { app.scope.launch { repo.duplicateNote(n.id)?.let { nav.navigate("note/$it") } } },
                 "Rename" to { dialog = "title" },
                 "Remind me" to { dialog = "remind" },
                 "Share as text" to { shareText(context, (listOf(n.title, content.visible) + items.map { (if (it.checked) "[x] " else "[ ] ") + it.text }).joinToString("\n")) },

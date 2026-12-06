@@ -103,30 +103,6 @@ fun CollectionScreen(nav: NavHostController, id: Long) {
 }
 
 @Composable
-fun LinksScreen(nav: NavHostController) {
-    val app = appContext()
-    val links by live(emptyList<Link>()) { app.repository.links.observeAll() }
-    var query by rememberSaveable { mutableStateOf("") }
-    var open by remember { mutableStateOf<Link?>(null) }
-    val grouped = links.filter { it.value.contains(query, ignoreCase = true) }.groupBy { it.dedupeKey }.values.toList()
-    ListPage("Links", back = { nav.popBackStack() }) {
-        item { OutlinedTextField(query, { query = it }, label = { Text("Search links") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(16.dp)) }
-        if (grouped.isEmpty()) item { Empty("Web addresses, e-mail addresses and phone numbers found in screenshots appear here.") }
-        items(grouped, key = { it.first().id }) { same ->
-            val l = same.first()
-            ListItem(
-                overlineContent = { Text(l.domain ?: l.type.lowercase().replace('_', ' ')) },
-                headlineContent = { Text(l.value, maxLines = 3) },
-                supportingContent = { Text("In ${same.size} screenshot(s)") },
-                trailingContent = { IconButton(onClick = { nav.openShot(l.screenshotId, same.map { it.screenshotId }) }) { Icon(Icons.Filled.Edit, "Show screenshot") } },
-                modifier = Modifier.clickable { open = l },
-            )
-        }
-    }
-    open?.let { LinkDialog(it) { open = null } }
-}
-
-@Composable
 fun SearchScreen(nav: NavHostController) {
     val app = appContext()
     val repo = app.repository

@@ -139,7 +139,9 @@ fun SnapMindTheme(content: @Composable () -> Unit) {
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
+    val accent = AccentColors.getOrNull(prefs.accent)?.takeIf { prefs.accent > 0 }
     val colors = when {
+        accent != null -> if (dark) darkColorScheme(primary = accent.copy(alpha = 1f).let { androidx.compose.ui.graphics.lerp(it, Color.White, 0.55f) }, secondary = Color(0xFFFFD166)) else lightColorScheme(primary = accent, secondary = Color(0xFF7A5A00))
         prefs.dynamicColor && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme(primary = Color(0xFFC3B8FF), secondary = Color(0xFFFFD166))
         else -> lightColorScheme(primary = Color(0xFF4B3CB5), secondary = Color(0xFF7A5A00))

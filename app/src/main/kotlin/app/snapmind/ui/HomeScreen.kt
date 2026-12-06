@@ -66,14 +66,16 @@ fun HomeScreen(nav: NavHostController) {
     val suggestions by live(emptyList<Suggestion>()) { repo.misc.suggestions() }
     val pending by live(0) { repo.shots.countByState(OcrState.PENDING) }
     val failed by live(0) { repo.shots.countByState(OcrState.FAILED) }
+    var quickAdd by remember { mutableStateOf(false) }
+    val reviewCount = suggestions.count { it.reason.isNotEmpty() }
 
     ListPage(
         "SnapMind",
         actions = { IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Filled.Settings, "Settings") } },
         floating = {
             ExtendedFloatingActionButton(
-                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Import") },
+                onClick = { quickAdd = true },
+                icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") },
             )
         },
     ) {
@@ -104,14 +106,15 @@ fun HomeScreen(nav: NavHostController) {
         }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("collections" to "Collections", "links" to "Links", "reminders" to "Reminders").forEach { (route, label) ->
+                listOf("collections" to "Collections", "links" to "Links", "reminders" to "Reminders", "review" to (if (reviewCount > 0) "Review ($reviewCount)" else "Review")).forEach { (route, label) ->
                     OutlinedButton(onClick = { nav.navigate(route) }, modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp)) { Text(label, maxLines = 1) }
                 }
             }
         }
-        if (suggestions.isNotEmpty()) {
-            item { SectionTitle("Waiting for your approval (${suggestions.size})") }
-            items(suggestions.take(30), key = { "s${it.id}" }) { SuggestionCard(it) { nav.openShot(it.screenshotId, listOf(it.screenshotId)) } }
+        val plain = suggestions.filter { it.reason.isEmpty() }
+        if (plain.isNotEmpty()) {
+            item { SectionTitle("Waiting for your approval (${plain.size})") }
+            items(plain.take(30), key = { "s${it.id}" }) { SuggestionCard(it) { nav.openShot(it.screenshotId, listOf(it.screenshotId)) } }
         }
         fun strip(title: String, list: List<Screenshot>) {
             if (list.isEmpty()) return
@@ -125,8 +128,9 @@ fun HomeScreen(nav: NavHostController) {
         strip("Latest screenshots", shots.take(12))
         strip("Recently viewed", viewed)
         strip("Recently imported", imported)
-        if (shots.isEmpty()) item { Empty("Take a screenshot or tap Import to begin.") }
+        if (shots.isEmpty()) item { Empty("Take a screenshot or tap Add to begin.") }
     }
+    if (quickAdd) QuickAddSheet(nav, extra = listOf("Import screenshots" to { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })) { quickAdd = false }
 }
 
 @Composable
@@ -139,9 +143,17 @@ fun SuggestionCard(s: Suggestion, onSource: () -> Unit) {
         Column(Modifier.padding(12.dp)) {
             Text(s.label, maxLines = 2)
             Text(
-                if (s.type == SuggestionType.TITLE) "Add to ${MediaKind.from(s.kind).listName}" + (possible?.let { ". Is this the same as “${it.title}”?" } ?: "")
-                else "New ${s.kind.lowercase()} note",
+                when (s.type) {
+                    SuggestionType.TITLE -> "Add to ${MediaKind.from(s.kind).listName}" + (possible?.let { ". Is this the same as “${it.title}”?" } ?: "")
+                    SuggestionType.VOCAB -> "Add word: ${s.body}"
+                    SuggestionType.CATEGORY -> "Classify as ${app.snapmind.core.Category.from(s.kind).label}" + if (s.body.isNotBlank()) " (or ${s.body}?)" else ""
+                    else -> "New ${s.kind.lowercase()} note"
+                },
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            )
+            if (s.reason.isNotEmpty()) Text(
+                when (s.reason) { "AMBIGUOUS" -> "Two categories fit about equally" ; "POSSIBLE_DUPLICATE" -> "Might be one you already have"; else -> "Not sure" } + " · confidence ${(s.confidence * 100).toInt()}%",
+                style = androidx.compose.material3.MaterialTheme.typography.labelSmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             )
             androidx.compose.foundation.layout.FlowRow {
                 if (possible != null) androidx.compose.material3.TextButton(onClick = { app.scope.launch { repo.accept(s, mergeInto = possible.id) } }) { Text("Same one") }

@@ -117,6 +117,7 @@ interface NoteDao {
     @Insert suspend fun insertItem(i: NoteItem): Long
     @Update suspend fun updateItem(i: NoteItem)
     @Delete suspend fun deleteItem(i: NoteItem)
+    @Query("SELECT * FROM note_item ORDER BY position, id") fun observeAllItems(): Flow<List<NoteItem>>
     @Query("SELECT * FROM note_item WHERE noteId = :note ORDER BY position, id") fun observeItems(note: Long): Flow<List<NoteItem>>
     @Query("SELECT * FROM note_item WHERE noteId = :note ORDER BY position, id") suspend fun items(note: Long): List<NoteItem>
 
