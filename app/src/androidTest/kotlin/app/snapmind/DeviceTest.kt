@@ -21,6 +21,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -139,7 +140,7 @@ class LaunchTest {
 
     private fun waitForText(text: String) {
         try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
-        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot().fetchSemanticsNode().let { n -> n.children.joinToString { it.config.toString().take(80) } }.take(1500), e) }
+        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot(useUnmergedTree = true).printToString(Int.MAX_VALUE).take(3500), e) }
     }
 
     @Test fun opensAndNavigates() {
