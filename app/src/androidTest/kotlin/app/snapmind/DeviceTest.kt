@@ -138,8 +138,12 @@ class LaunchTest {
 
     @Test fun opensAndNavigates() {
         ui.onNodeWithText("SnapMind").assertExists()
-        ui.onNodeWithText("Watchlist").performClick()
-        ui.waitUntil(5_000) { ui.onAllNodesWithText("Everything").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Watch").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Anime").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Vocabulary").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Add word").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("Notes").performClick()
+        ui.waitUntil(5_000) { ui.onAllNodesWithText("Smart Notes").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Search").performClick()
         ui.waitForIdle()
         ui.onNodeWithText("Gallery").performClick()

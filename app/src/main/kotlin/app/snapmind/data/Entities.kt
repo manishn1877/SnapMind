@@ -144,7 +144,7 @@ data class MediaTitle(
     val title: String,
     val matchKey: String,
     val kind: String,
-    @ColumnInfo(defaultValue = "'PLANNED'") val status: String = "PLANNED",
+    val status: String = "PLANNED",
     val rating: Int? = null,
     val notes: String = "",
     val completedAt: Long? = null,

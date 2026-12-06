@@ -230,8 +230,8 @@ class RepositoryV2Test {
     }
 
     @Test fun manualLinkIsNormalisedDeduplicatedAndNotOpened() = runBlocking {
-        val a = repo.saveLinkManually("example.com/path?utm_source=x", title = "Ex")
-        val b = repo.saveLinkManually("https://example.com/path?utm_source=x")
+        val a = repo.saveLinkManually("https://example.com/path", title = "Ex")
+        val b = repo.saveLinkManually("https://www.example.com/path/")
         assertTrue(a != null); assertEquals(a, b)
         assertEquals(null, repo.saveLinkManually("not a link"))
     }
