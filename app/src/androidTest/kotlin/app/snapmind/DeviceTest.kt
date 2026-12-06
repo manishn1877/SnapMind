@@ -144,9 +144,13 @@ class LaunchTest {
 
     private fun waitForText(text: String) {
         try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
-        catch (e: Throwable) { throw AssertionError("Never saw \"$text\". Screen: " + ui.onRoot(useUnmergedTree = true).printToString(25).take(1500) +
-            "\nFocus: " + shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'").take(400) +
-            "\nLog: " + shell("logcat -d -t 60 *:E").take(3000), e) }
+        catch (e: Throwable) {
+            val info = "Screen: " + ui.onRoot(useUnmergedTree = true).printToString(25).take(1200) +
+                " FOCUS: " + shell("dumpsys activity activities").lines().filter { it.contains("ResumedActivity") || it.contains("mFocusedApp") }.joinToString(";") +
+                " UI: " + shell("uiautomator dump /dev/tty").take(1500) +
+                " LOG: " + shell("logcat -d -t 40 *:E").take(1500)
+            throw AssertionError("Never saw \"$text\" >>> " + info.replace("\n", " | "), e)
+        }
     }
 
     @Test fun opensAndNavigates() {
