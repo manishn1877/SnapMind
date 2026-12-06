@@ -36,8 +36,6 @@ import app.snapmind.core.WatchStatus
 import app.snapmind.data.MediaTitle
 import app.snapmind.data.Reminder
 import app.snapmind.data.Screenshot
-import app.snapmind.data.Suggestion
-import app.snapmind.data.SuggestionType
 import app.snapmind.data.Watchlist
 import app.snapmind.data.WatchlistEntry
 import kotlinx.coroutines.launch

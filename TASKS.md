@@ -1,5 +1,14 @@
 # Tasks
 
+## SnapMind 0.3.0
+- [x] Strict auto-note policy and DateLabels (core unit tests)
+- [~] Home and review removed, Gallery start screen with date groups, banners, add menu
+- [~] Watch screenshots tucked into a Watch album (setting)
+- [~] Watch lists auto-sorted by status; animations honour Reduce animations
+- [~] CI restructured (emulator job after build job)
+- [ ] Verified on a physical device
+
+
 `[x]` implemented and covered by a passing test · `[~]` implemented and builds, not verified by a test · `[ ]` not done
 
 ## SnapMind 2.0

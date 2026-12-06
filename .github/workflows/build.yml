@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+    paths-ignore: ["**/*.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -90,7 +91,11 @@ jobs:
             gh release create "$GITHUB_REF_NAME" dist/* --prerelease --title "SnapMind $GITHUB_REF_NAME (test build)" --notes-file "$notes"
           fi
 
+  # Only boots the emulator once the cheap job (compile, unit tests, lint) has passed,
+  # so a typo fails in minutes instead of after a 20 minute emulator run.
   device:
+    needs: apk
+    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

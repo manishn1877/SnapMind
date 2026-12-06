@@ -22,7 +22,7 @@ import app.snapmind.core.WatchStatus
 import app.snapmind.core.VocabCandidate
 import app.snapmind.core.VocabDetector
 import app.snapmind.core.ConfidenceModel
-import app.snapmind.core.ReviewReason
+import app.snapmind.core.AutoNotePolicy
 import app.snapmind.core.DataSource
 import app.snapmind.core.LearnStatus
 
@@ -53,20 +53,15 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         val category = if (shot.categoryManual) Category.from(shot.category) else result.category
         shots.putOcr(OcrResult(shotId, text, boxes, clock()))
         shots.update(shot.copy(category = category.name, ocrState = OcrState.DONE, dHash = hash, ocrError = null))
-        val review = result.review
-        if (!shot.categoryManual && review != null && review != ReviewReason.POSSIBLE_DUPLICATE) {
-            misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.CATEGORY, label = category.label, kind = category.name,
-                body = result.runnerUp?.label.orEmpty(), confidence = result.confidence, reason = review.name))
-        }
         organize.clearAutoTags(shotId)
         analysis.tags.forEach { addTagInternal(shotId, it, manual = false) }
         val found = analysis.links + listOfNotNull(shot.sourceUrl?.let(LinkExtractor::normalizeWeb))
         found.forEach { saveLink(shotId, it) }
         reindex(shotId)
-        when (mode) {
-            NoteMode.AUTOMATIC -> { applyAnalysis(shotId, analysis); if (vocabulary) applyVocab(shotId, text, analysis, true) }
-            NoteMode.SUGGESTION -> { propose(shotId, analysis); if (vocabulary) applyVocab(shotId, text, analysis, false) }
-            NoteMode.MANUAL -> Unit
+        // Suggestion mode is gone: SnapMind either adds the clear things itself or does nothing.
+        if (mode != NoteMode.MANUAL) {
+            applyAnalysis(shotId, analysis, category, result.confidence)
+            if (vocabulary) applyVocab(shotId, text, analysis)
         }
     }
 
@@ -77,10 +72,10 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
         val watched = analysis.watch
         if (watched != null) {
-            val unsure = applyAnalysis(shotId, analysis)
-            "Added ${watched.titles.size - unsure} title(s)" + if (unsure > 0) ", $unsure waiting for review" else ""
+            val added = applyAnalysis(shotId, analysis, Category.OTHER, 0.0)
+            if (added > 0) "Added $added title(s)" else "Those titles are already saved or were not clear enough"
         } else if (VocabDetector.detect(text).isNotEmpty()) {
-            val n = applyVocab(shotId, text, analysis, true)
+            val n = applyVocab(shotId, text, analysis)
             if (n > 0) "Added $n vocabulary word(s)" else "Vocabulary words were already saved"
         } else {
             val draft = analysis.note ?: NoteGenerator.generate(text, Category.from(shot.category))
@@ -90,48 +85,29 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         }
     }
 
-    /** Returns the number of titles left for review. */
-    private suspend fun applyAnalysis(shotId: Long, analysis: Analysis): Int {
-        var unsure = 0
+    /** Adds what is clearly in the screenshot. Returns how many titles were created. Unclear things are skipped, not queued. */
+    private suspend fun applyAnalysis(shotId: Long, analysis: Analysis, category: Category, confidence: Double): Int {
+        var added = 0
         val corrections = misc.corrections().associate { it.key to it.category }
         analysis.watch?.titles?.forEach { raw ->
             // A kind the user chose before (e.g. "this is TV, not a movie") wins over detection.
             val t = corrections["title:" + TitleNormalizer.key(raw.title)]?.let { raw.copy(kind = MediaKind.from(it)) } ?: raw
             when (val m = match(t)) {
-                is TitleMatch.Same -> if (watch.get(m.id)?.removed == true) { suggestTitle(shotId, t, null, ReviewReason.LOW_CONFIDENCE); unsure++ } else watch.attach(TitleScreenshot(m.id, shotId))
-                is TitleMatch.Uncertain -> { suggestTitle(shotId, t, m.id, ReviewReason.POSSIBLE_DUPLICATE); unsure++ }
-                TitleMatch.New -> if (ConfidenceModel.titleNeedsReview(t.confidence)) { suggestTitle(shotId, t, null, ReviewReason.LOW_CONFIDENCE); unsure++ } else createTitle(t.title, t.kind, shotId)
+                is TitleMatch.Same -> { if (watch.get(m.id)?.removed != true) watch.attach(TitleScreenshot(m.id, shotId)) }
+                is TitleMatch.Uncertain -> Unit
+                TitleMatch.New -> if (t.confidence != Confidence.LOW) { createTitle(t.title, t.kind, shotId); added++ }
             }
         }
-        analysis.note?.let { saveDraft(shotId, it) }
-        return unsure
-    }
-
-    private suspend fun propose(shotId: Long, analysis: Analysis) {
-        analysis.watch?.titles?.forEach { t ->
-            val m = match(t)
-            val existing = (m as? TitleMatch.Same)?.let { watch.get(it.id) }
-            // A repeat sighting of an accepted title only adds a source; it needs no decision.
-            if (existing != null && !existing.removed) watch.attach(TitleScreenshot(existing.id, shotId))
-            else suggestTitle(shotId, t, (m as? TitleMatch.Uncertain)?.id)
-        }
-        analysis.note?.let {
-            if (notes.forScreenshot(shotId, it.kind.name) != null) saveDraft(shotId, it)
-            else misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.NOTE, label = it.title, kind = it.kind.name, body = it.body, items = it.items.joinToString("\n")))
-        }
+        // Notes are only for screenshots that are clearly about one thing; never for chats, payments, times or social media.
+        if (analysis.watch == null) analysis.note?.takeIf { AutoNotePolicy.allows(category, confidence) }?.let { saveDraft(shotId, it) }
+        return added
     }
 
     private suspend fun match(t: DetectedTitle): TitleMatch =
         TitleMatcher.match(t.title, t.kind, watch.all().map { ExistingTitle(it.id, it.matchKey, MediaKind.from(it.kind)) })
 
-    private suspend fun suggestTitle(shotId: Long, t: DetectedTitle, possible: Long?, reason: ReviewReason? = null) {
-        val conf = when (t.confidence) { Confidence.HIGH -> 0.9; Confidence.MEDIUM -> 0.6; Confidence.LOW -> 0.3 }
-        misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.TITLE, label = t.title, kind = t.kind.name, possibleTitleId = possible,
-            confidence = conf, reason = reason?.name.orEmpty()))
-    }
-
-    /** Vocabulary found in a screenshot. Returns how many words were added (automatic) or proposed. */
-    private suspend fun applyVocab(shotId: Long, text: String, analysis: Analysis, automatic: Boolean): Int {
+    /** Vocabulary found in a screenshot: only clear word-and-meaning pairs are saved. Returns how many were added. */
+    private suspend fun applyVocab(shotId: Long, text: String, analysis: Analysis): Int {
         if (analysis.watch != null) return 0
         var n = 0
         VocabDetector.detect(text).forEach { c ->
@@ -139,13 +115,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             when {
                 existing != null && !existing.removed -> vocab.attach(VocabScreenshot(existing.id, shotId))
                 existing != null -> Unit // the user deleted it; do not bring it back
-                automatic && c.confidence != Confidence.LOW -> { saveVocab(c, shotId, DataSource.OCR); n++ }
-                else -> {
-                    misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.VOCAB, label = c.word, kind = "VOCAB", body = c.meaning,
-                        items = listOf(c.partOfSpeech, c.example, c.synonyms.joinToString(", "), c.antonyms.joinToString(", "), c.pronunciation).joinToString("\n"),
-                        confidence = if (c.confidence == Confidence.HIGH) 0.9 else if (c.confidence == Confidence.MEDIUM) 0.6 else 0.3,
-                        reason = if (automatic) ReviewReason.LOW_CONFIDENCE.name else ""))
-                }
+                c.confidence != Confidence.LOW -> { saveVocab(c, shotId, DataSource.OCR); n++ }
             }
         }
         return n
@@ -259,26 +229,6 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     }
 
     /** [mergeInto] attaches the sighting to an existing title; null adds it as a new one. */
-    suspend fun accept(s: Suggestion, mergeInto: Long? = null) = db.withTransaction {
-        if (s.type == SuggestionType.TITLE) {
-            if (mergeInto != null) watch.attach(TitleScreenshot(mergeInto, s.screenshotId))
-            else createTitle(s.label, MediaKind.from(s.kind), s.screenshotId)
-        } else if (s.type == SuggestionType.VOCAB) {
-            val f = s.items.lines()
-            saveVocab(
-                VocabCandidate(s.label, s.body, f.getOrElse(0) { "" }, f.getOrElse(1) { "" }, f.getOrElse(2) { "" }.split(',').map { it.trim() }.filter { it.isNotEmpty() },
-                    f.getOrElse(3) { "" }.split(',').map { it.trim() }.filter { it.isNotEmpty() }, f.getOrElse(4) { "" }, Confidence.HIGH),
-                s.screenshotId, DataSource.OCR,
-            )
-        } else if (s.type == SuggestionType.CATEGORY) {
-            setCategory(s.screenshotId, Category.from(s.kind))
-        } else {
-            saveDraft(s.screenshotId, NoteDraft(NoteKind.from(s.kind), s.label, s.body, s.items.lines().filter { it.isNotBlank() }))
-        }
-        misc.deleteSuggestion(s.id)
-    }
-
-    suspend fun dismiss(s: Suggestion) = misc.update(s.copy(dismissed = true))
 
     suspend fun saveDraft(shotId: Long, draft: NoteDraft): Long = db.withTransaction {
         val key = draft.kind.name + ":" + TitleNormalizer.key(draft.title)
@@ -418,5 +368,17 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             links = links.search(first).filter { all(it.value) },
             collections = organize.collections().filter { all(it.name) },
         )
+    }
+
+    /**
+     * One-time clean-up for notes made by older versions: automatic notes you never touched that are about
+     * chats, payments or general text go to the trash (restorable for 30 days). Returns how many moved.
+     */
+    suspend fun tidyAutoNotes(): Int = db.withTransaction {
+        val junk = notes.all().filter { it.source == DataSource.OCR.name && it.userText == null && it.trashedAt == null &&
+            it.kind in setOf(NoteKind.GENERAL.name, NoteKind.CONVERSATION.name, NoteKind.PAYMENT.name) }
+        junk.forEach { notes.update(it.copy(trashedAt = clock(), pinned = false)) }
+        misc.clearSuggestions()
+        junk.size
     }
 }

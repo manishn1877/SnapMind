@@ -175,6 +175,7 @@ interface MiscDao {
     @Update suspend fun update(s: Suggestion)
     @Query("SELECT * FROM suggestion WHERE dismissed = 0 ORDER BY id DESC") fun suggestions(): Flow<List<Suggestion>>
     @Query("DELETE FROM suggestion WHERE id = :id") suspend fun deleteSuggestion(id: Long)
+    @Query("DELETE FROM suggestion") suspend fun clearSuggestions()
 
     @Insert suspend fun insert(r: Reminder): Long
     @Update suspend fun update(r: Reminder)

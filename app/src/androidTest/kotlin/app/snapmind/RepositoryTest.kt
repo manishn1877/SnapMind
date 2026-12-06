@@ -15,7 +15,6 @@ import app.snapmind.data.NoteMode
 import app.snapmind.data.OcrState
 import app.snapmind.data.Repository
 import app.snapmind.data.Screenshot
-import app.snapmind.data.SuggestionType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -56,15 +55,6 @@ class RepositoryTest {
         assertEquals(5, repo.watch.attachments().count { it.titleId == note.id })
     }
 
-    @Test fun suggestionModeAddsNothingUntilApproved() = runBlocking {
-        read(shot(1), anime, NoteMode.SUGGESTION)
-        assertTrue(repo.watch.all().isEmpty())
-        val proposed = repo.misc.suggestions().first()
-        assertEquals(3, proposed.count { it.type == SuggestionType.TITLE })
-        repo.accept(proposed.first())
-        assertEquals(1, repo.watch.all().size)
-    }
-
     @Test fun manualModeOnlyIndexes() = runBlocking {
         val id = shot(1)
         read(id, anime, NoteMode.MANUAL)
@@ -79,7 +69,6 @@ class RepositoryTest {
         repo.removeTitle(repo.watch.all().single { it.title == "Death Note" }.id)
         read(shot(2), anime)
         assertTrue(repo.watch.all().single { it.title == "Death Note" }.removed)
-        assertTrue(repo.misc.suggestions().first().any { it.label == "Death Note" })
     }
 
     @Test fun userTextAndTicksSurviveReprocessing() = runBlocking {

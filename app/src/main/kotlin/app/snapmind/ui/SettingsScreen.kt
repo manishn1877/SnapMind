@@ -79,7 +79,7 @@ fun SettingsScreen(nav: NavHostController) {
 
     ListPage("Settings", back = { nav.popBackStack() }) {
         item { SectionTitle("Notes from screenshots") }
-        NoteMode.entries.forEach { mode ->
+        NoteMode.entries.filter { it != NoteMode.SUGGESTION }.forEach { mode ->
             item {
                 ListItem(
                     leadingContent = { RadioButton(prefs.noteMode == mode, onClick = null) },
@@ -121,7 +121,8 @@ fun SettingsScreen(nav: NavHostController) {
         item { SectionTitle("Text recognition and intelligence") }
         item { ListItem(headlineContent = { Text("How sure before SnapMind decides") }, supportingContent = { Text(when { prefs.confidenceThreshold >= 0.65f -> "Strict · asks more often"; prefs.confidenceThreshold <= 0.4f -> "Relaxed · asks less often"; else -> "Balanced" } + ". Unsure items wait in the review queue.") }, modifier = Modifier.clickable { dialog = "confidence" }) }
         item { ListItem(headlineContent = { Text("Find vocabulary words") }, supportingContent = { Text("Saves only clear word-and-meaning pairs.") }, trailingContent = { Switch(prefs.detectVocabulary, { on -> app.settings.update { it.copy(detectVocabulary = on) } }) }) }
-        item { ListItem(headlineContent = { Text("Review queue") }, supportingContent = { Text("Items SnapMind was unsure about.") }, modifier = Modifier.clickable { nav.navigate("review") }) }
+        item { ListItem(headlineContent = { Text("Keep watchlist screenshots out of the gallery") }, supportingContent = { Text("Screenshots of anime, movies and shows are filed in the Watch album instead of the main stream.") }, trailingContent = { Switch(prefs.tuckWatchShots, { on -> app.settings.update { it.copy(tuckWatchShots = on) } }) }) }
+        item { ListItem(headlineContent = { Text("Tidy up old automatic notes") }, supportingContent = { Text("Moves untouched automatic notes about chats, payments or general text to the trash (restorable for 30 days).") }, modifier = Modifier.clickable { app.scope.launch { val n = repo.tidyAutoNotes(); toast(app, if (n == 0) "Nothing to tidy" else "$n note(s) moved to trash") } }) }
         item { ListItem(headlineContent = { Text("Forget my corrections") }, supportingContent = { Text("Future processing will no longer follow the categories and types you chose.") }, modifier = Modifier.clickable { dialog = "forget" }) }
         item { SectionTitle("Updates") }
         item { ListItem(headlineContent = { Text("App updates") }, supportingContent = { Text("Installed ${app.packageManager.getPackageInfo(app.packageName, 0).versionName}. Check GitHub Releases.") }, modifier = Modifier.clickable { nav.navigate("updates") }) }

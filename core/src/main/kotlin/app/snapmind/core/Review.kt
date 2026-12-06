@@ -60,3 +60,18 @@ object ConfidenceModel {
         Confidence.LOW -> true
     }
 }
+
+/**
+ * Decides whether a screenshot deserves an automatic note. Only screenshots that are clearly *about* one
+ * thing (a shopping list, a code snippet, a trip plan, study material) qualify. Chats, payments, social media,
+ * times and general text never do: the text stays searchable in the gallery instead.
+ */
+object AutoNotePolicy {
+    private val allowed = setOf(Category.SHOPPING, Category.PROGRAMMING, Category.TRAVEL, Category.EDUCATION)
+    const val MIN_CONFIDENCE = 0.6
+
+    fun allows(category: Category, confidence: Double): Boolean = category in allowed && confidence >= MIN_CONFIDENCE
+
+    /** Watch categories are handled by the watchlist; their screenshots are tucked into the Watch album. */
+    fun isWatch(category: Category) = category == Category.ANIME || category == Category.MOVIES || category == Category.TV
+}
