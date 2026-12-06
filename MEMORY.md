@@ -29,9 +29,17 @@ of the first run). Release signing uses a throwaway debug key. See FEATURES.md.
 Try the APK on a real phone; set up a stable signing key; test reboot, notifications and permissions.
 
 ## Decisions
-Apache-2.0 with no copied code. No INTERNET permission. WorkManager content triggers. Default note
+Apache-2.0 with no copied code. INTERNET only for opt-in GitHub update checks (2.0). WorkManager content triggers. Default note
 mode Suggestion. One `media_title` table. Status changes only by the user.
 
 ## Versions
 Gradle 8.14.3, AGP 8.7.3, Kotlin 2.0.21, KSP 2.0.21-1.0.28, Compose BOM 2024.12.01, Room 2.6.1,
 WorkManager 2.10.0, compile/target 35, min 26.
+
+## 2.0 (6 Dec 2026)
+* Version 2.0.0 (code 2). DB v2, `MIGRATION_1_2` is additive. Statuses: PLANNED, WATCHING, COMPLETED, ON_HOLD, DROPPED (legacy UNWATCHED/WATCHED map in `WatchStatus.from`).
+* New core: Vocabulary.kt, Review.kt (ConfidenceModel, DataSource), Versions.kt (Version, UpdateCheck, Checksums). 56 core tests.
+* Updater in `update/`: Updater.kt (check, resumable download, SHA-256, installer), UpdateWorker.kt (opt-in daily check).
+* Release asset names `SnapMind-<version>-<abi>.apk`, release builds only; `SHA256SUMS.txt` published. Workflow reads secrets SNAPMIND_KEYSTORE_B64, _PASSWORD, KEY_ALIAS, KEY_PASSWORD.
+* Lessons: a local named `app` shadows the `app.snapmind` package (use imports); Room params must not be Java keywords; entity `defaultValue` must match ALTER TABLE columns; `printToString(Int.MAX_VALUE)` prints only the root; skeleton is static (no infinite animation).
+* Emulator in CI is 320x640 px; "Add word" FAB text was not found by the test, so it checks the Flashcards button instead.

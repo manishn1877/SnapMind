@@ -1,40 +1,37 @@
 # Tasks
 
-`[x]` implemented and covered by a passing test · `[~]` implemented and builds, not verified · `[ ]` not done
+`[x]` implemented and covered by a passing test · `[~]` implemented and builds, not verified by a test · `[ ]` not done
 
-## Phase 1: audit
-- [x] Audit three repositories and licences (targeted reading, not run)
+## SnapMind 2.0
+### Phase 1 audit
+- [x] Existing data and features audited; migration keeps all rows (emulator migration test)
+- [x] Found: debug-key signing differs per CI run (fixed by stable-key support); "no INTERNET" claim had to change for the updater
+### Phase 2 UI
+- [x] Launch and navigation test through Home, Watch, Vocabulary, Notes, Search, Gallery (emulator)
+- [~] Smart Notes grid (adaptive columns), pin, labels, colours, archive, trash/undo, duplicate, multi-select, sort
+- [~] Watch page tabs, title editor, vocabulary editor and flashcards, review queue, links manager, gallery filters
+- [~] Accent colour, compact layout, reduced animation, loading placeholders, empty states
+- [ ] Verified on several real screen sizes (only the CI emulator, 320x640 px, was used)
+- [ ] Tablet two-pane layouts (grid adapts; no dedicated tablet layout)
+### Phase 3 notes
+- [x] Manual notes, pin/archive/trash/restore/purge, duplicate with items and labels, labels, backup round trip
+### Phase 4 intelligence
+- [x] Vocabulary detection with false-positive tests, confidence model, review reasons, remembered corrections (unit + emulator)
+- [x] TV and new categories; entity kind correction
+- [ ] Movie/anime lookup beyond the small offline list (no online database)
+- [ ] Local AI model support (no model; the design leaves room, nothing ships)
+### Phase 5-6 watch, vocabulary
+- [x] Status model, never auto-complete, merge keeps progress, deleted words not revived
+- [~] Source tracking shown in lists (You / OCR); full per-field tracking not done
+### Phase 7 updates
+- [x] Version comparison, APK choice, checksum parsing and SHA-256 (unit)
+- [~] GitHub check, resumable download, verification, installer hand-off (not run against a real release on a phone)
+- [~] Optional daily check (off by default)
+- [ ] Stable signing key in CI: key generated and given to the owner; needs the 4 repository secrets
+### Phase 8-9 release
+- [x] CI green: unit tests, lint, debug and release APKs, emulator tests, smoke test
+- [x] Docs updated
+- [ ] Physical-device testing, battery and memory measurement
 
-## Phase 2: foundation
-- [x] Gradle, Compose, Room, entities; app launches and tabs navigate
-- [~] Light, dark and dynamic theme
-
-## Phase 3: screenshot management
-- [x] Detection and indexing without duplicates (emulator)
-- [x] Collection membership, full-text and tag search
-- [~] Reboot recovery, permission denial, notifications and their actions
-- [~] Share-to-app, import, gallery, viewer, bubble, filters
-- [ ] Scrolling capture, delayed capture, step guides
-
-## Phase 4: editing
-- [x] Redact, rotate, crop; originals untouched; project format
-- [~] Annotation tools, blur, pixelate, undo/redo, resize, compress, stitch, collage, PDF
-- [ ] Perspective, colour picker, compare, mockups, OCR PDF, batch edit/rename
-
-## Phase 5: intelligence
-- [x] Offline OCR, links, categories, title detection, duplicate merging
-- [x] Note modes, note updating without losing text or ticks, watch status persistence
-- [~] Notes, watchlist and link screens
-
-## Phase 6: advanced
-- [x] Backup and restore data rules
-- [~] Reminders, backup file picking
-- [ ] Local AI, semantic search
-
-## Phase 7: release
-- [x] 46 unit tests, 18 instrumented tests, lint, release smoke test in CI
-- [x] Debug and release APKs
-- [ ] Physical-device testing, battery and memory measurement, large-library test on device
-- [ ] Stable signing key
-- [x] Documentation
-- [x] Upload to GitHub
+## Earlier (0.1.0)
+Foundation, screenshot management, editor and release work as listed in the 0.1.0 release notes.

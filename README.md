@@ -22,6 +22,8 @@ on the device and turns them into searchable text, links, notes and watchlists.
 | **Respects your edits** | Re-reading never replaces your text; only you mark something watched |
 | **Organises** | Gallery, collections, tags, favourites, optional floating bubble |
 | **Searches** | Text, titles, links, tags, and phrases such as "anime I haven't watched" |
+| **Notes by hand** | Quick notes, checklists, vocabulary, study, links and ideas, with no screenshot needed |
+| **Watch page** | Anime, Movies, TV Shows, Vocabulary with Planned / Watching / Completed / On hold / Dropped |
 | **Edits** | Crop, rotate, annotate, redact, stitch, collage, PDF; originals are never overwritten |
 | **Stays private** | No accounts, no analytics; internet is used only for opt-in update checks to GitHub |
 
@@ -29,11 +31,12 @@ on the device and turns them into searchable text, links, notes and watchlists.
 
 ## Install
 
-* [**Download v0.1.0**](https://github.com/manishn1877/SnapMind/releases/tag/v0.1.0) (pre-release).
+* Latest: [**Releases**](https://github.com/manishn1877/SnapMind/releases). Pick `SnapMind-<version>-arm64-v8a.apk` for most phones.
+* Updates: Settings > App updates (see [docs/UPDATES.md](docs/UPDATES.md)); Obtainium works too.
 * From the latest build: **Actions** > latest successful **Build** run > `snapmind-apks`
   (needs a GitHub sign-in).
 
-Most phones need `app-arm64-v8a-release.apk`. Details and permissions: [INSTALLATION.md](INSTALLATION.md).
+Details and permissions: [INSTALLATION.md](INSTALLATION.md).
 Builds are signed with a temporary key, so a newer one may require uninstalling the old one, which
 erases app data. Export a backup first.
 
