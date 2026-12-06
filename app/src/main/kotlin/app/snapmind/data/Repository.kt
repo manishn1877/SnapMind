@@ -53,9 +53,10 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         val category = if (shot.categoryManual) Category.from(shot.category) else result.category
         shots.putOcr(OcrResult(shotId, text, boxes, clock()))
         shots.update(shot.copy(category = category.name, ocrState = OcrState.DONE, dHash = hash, ocrError = null))
-        if (!shot.categoryManual && result.review != null && result.review != ReviewReason.POSSIBLE_DUPLICATE) {
+        val review = result.review
+        if (!shot.categoryManual && review != null && review != ReviewReason.POSSIBLE_DUPLICATE) {
             misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.CATEGORY, label = category.label, kind = category.name,
-                body = result.runnerUp?.label.orEmpty(), confidence = result.confidence, reason = result.review.name))
+                body = result.runnerUp?.label.orEmpty(), confidence = result.confidence, reason = review.name))
         }
         organize.clearAutoTags(shotId)
         analysis.tags.forEach { addTagInternal(shotId, it, manual = false) }
