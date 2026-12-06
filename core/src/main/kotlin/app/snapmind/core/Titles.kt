@@ -12,12 +12,16 @@ enum class MediaKind(val label: String, val listName: String) {
     }
 }
 
-/** Only the user ever moves an entry away from [UNWATCHED]. */
+/** Only the user ever moves an entry away from [PLANNED]. Legacy 0.1 names are still understood. */
 enum class WatchStatus(val label: String) {
-    UNWATCHED("Unwatched"), WATCHING("Watching"), WATCHED("Watched"), DROPPED("Dropped");
+    PLANNED("Planned"), WATCHING("Watching"), COMPLETED("Completed"), ON_HOLD("On hold"), DROPPED("Dropped");
 
     companion object {
-        fun from(name: String?): WatchStatus = entries.firstOrNull { it.name == name } ?: UNWATCHED
+        fun from(name: String?): WatchStatus = when (name) {
+            "UNWATCHED" -> PLANNED
+            "WATCHED" -> COMPLETED
+            else -> entries.firstOrNull { it.name == name } ?: PLANNED
+        }
     }
 }
 

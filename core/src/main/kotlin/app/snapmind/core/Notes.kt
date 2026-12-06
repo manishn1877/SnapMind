@@ -2,7 +2,8 @@ package app.snapmind.core
 
 enum class NoteKind(val label: String) {
     GENERAL("General note"), SHOPPING("Shopping"), EDUCATION("Education"),
-    PROGRAMMING("Programming"), TRAVEL("Travel"), CONVERSATION("Conversation"), PAYMENT("Payment");
+    PROGRAMMING("Programming"), TRAVEL("Travel"), CONVERSATION("Conversation"), PAYMENT("Payment"),
+    QUICK("Quick note"), CHECKLIST("Checklist"), VOCABULARY("Vocabulary"), STUDY("Study"), LINK("Link"), IDEAS("Idea"), CUSTOM("Custom");
 
     companion object {
         fun from(name: String?): NoteKind = entries.firstOrNull { it.name == name } ?: GENERAL

@@ -34,10 +34,11 @@ object SearchQueryParser {
         }
 
         val status = when {
-            consume("""\b(?:haven't|havent|have not|not yet|not) (?:watched|read|played|seen)\b|\b(?:unwatched|unread|pending)\b""") -> WatchStatus.UNWATCHED
+            consume("""\b(?:haven't|havent|have not|not yet|not) (?:watched|read|played|seen)\b|\b(?:unwatched|unread|pending)\b""") -> WatchStatus.PLANNED
             consume("""\b(?:currently )?(?:watching|reading|playing)\b""") -> WatchStatus.WATCHING
             consume("""\bdropped\b""") -> WatchStatus.DROPPED
-            consume("""\b(?:watched|completed|finished)\b""") -> WatchStatus.WATCHED
+            consume("""\bon hold\b""") -> WatchStatus.ON_HOLD
+            consume("""\b(?:watched|completed|finished)\b""") -> WatchStatus.COMPLETED
             else -> null
         }
 

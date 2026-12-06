@@ -38,6 +38,8 @@ data class Screenshot(
     val hidden: Boolean = false,
     /** The file could not be found at the last scan. User data is kept in case it returns. */
     val missing: Boolean = false,
+    /** Last processing failure, shown in the viewer and Settings. Cleared on success. */
+    @ColumnInfo(defaultValue = "NULL") val ocrError: String? = null,
 )
 
 @Entity(tableName = "ocr_result", foreignKeys = [ForeignKey(entity = Screenshot::class, parentColumns = ["id"], childColumns = ["screenshotId"], onDelete = ForeignKey.CASCADE)])
@@ -95,7 +97,17 @@ data class Note(
     val dedupeKey: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val archived: Boolean = false,
+    /** Set when moved to trash. The note is deleted for good after the trash period. */
+    @ColumnInfo(defaultValue = "NULL") val trashedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val color: Int = 0,
+    /** Where the note came from: USER, OCR, AI or IMPORTED. */
+    @ColumnInfo(defaultValue = "'OCR'") val source: String = "OCR",
 )
+
+@Entity(tableName = "note_label", primaryKeys = ["noteId", "label"], indices = [Index("label")], foreignKeys = [ForeignKey(entity = Note::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE)])
+data class NoteLabel(val noteId: Long, val label: String)
 
 @Entity(tableName = "note_item", indices = [Index("noteId")], foreignKeys = [ForeignKey(entity = Note::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.CASCADE)])
 data class NoteItem(@PrimaryKey(autoGenerate = true) val id: Long = 0, val noteId: Long, val text: String, val checked: Boolean = false, val position: Int)
@@ -132,13 +144,79 @@ data class MediaTitle(
     val title: String,
     val matchKey: String,
     val kind: String,
-    val status: String = "UNWATCHED",
+    @ColumnInfo(defaultValue = "'PLANNED'") val status: String = "PLANNED",
     val rating: Int? = null,
     val notes: String = "",
     val completedAt: Long? = null,
     val createdAt: Long,
     val removed: Boolean = false,
+    @ColumnInfo(defaultValue = "NULL") val year: Int? = null,
+    @ColumnInfo(defaultValue = "''") val genre: String = "",
+    @ColumnInfo(defaultValue = "''") val sourceLink: String = "",
+    @ColumnInfo(defaultValue = "NULL") val startedAt: Long? = null,
+    /** Where the entry came from: USER, OCR, AI or IMPORTED. */
+    @ColumnInfo(defaultValue = "'OCR'") val source: String = "OCR",
+    /** The user edited the entry, so re-analysis must not touch its fields. */
+    @ColumnInfo(defaultValue = "0") val userEdited: Boolean = false,
 )
+
+/** A vocabulary word. Identity is the lower-cased word; progress is the user's alone. */
+@Entity(tableName = "vocab", indices = [Index(value = ["matchKey"], unique = true), Index("status")])
+data class Vocab(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val word: String,
+    val matchKey: String,
+    val meaning: String,
+    val explanation: String = "",
+    val example: String = "",
+    val context: String = "",
+    val synonyms: String = "",
+    val antonyms: String = "",
+    val pronunciation: String = "",
+    val partOfSpeech: String = "",
+    val status: String = "NOT_LEARNED",
+    val notes: String = "",
+    val source: String = "USER",
+    val userEdited: Boolean = false,
+    val removed: Boolean = false,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "vocab_screenshot", primaryKeys = ["vocabId", "screenshotId"], indices = [Index("screenshotId")],
+    foreignKeys = [
+        ForeignKey(entity = Vocab::class, parentColumns = ["id"], childColumns = ["vocabId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Screenshot::class, parentColumns = ["id"], childColumns = ["screenshotId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+data class VocabScreenshot(val vocabId: Long, val screenshotId: Long)
+
+/** A link the user saved directly or that the links manager enriched; may relate to a screenshot and/or note. */
+@Entity(
+    tableName = "saved_link", indices = [Index(value = ["dedupeKey"], unique = true), Index("screenshotId"), Index("noteId")],
+    foreignKeys = [
+        ForeignKey(entity = Screenshot::class, parentColumns = ["id"], childColumns = ["screenshotId"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = Note::class, parentColumns = ["id"], childColumns = ["noteId"], onDelete = ForeignKey.SET_NULL),
+    ],
+)
+data class SavedLink(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val url: String,
+    val dedupeKey: String,
+    val title: String = "",
+    val description: String = "",
+    val domain: String = "",
+    val category: String = "",
+    val screenshotId: Long? = null,
+    val noteId: Long? = null,
+    val source: String = "USER",
+    val createdAt: Long,
+)
+
+/** A category the user chose. Future processing of the same item respects it. */
+@Entity(tableName = "correction")
+data class CorrectionRow(@PrimaryKey val key: String, val category: String, val updatedAt: Long)
 
 @Entity(tableName = "watchlist", indices = [Index("name", unique = true)])
 data class Watchlist(@PrimaryKey(autoGenerate = true) val id: Long = 0, val name: String, val kind: String)
@@ -164,6 +242,9 @@ data class TitleScreenshot(val titleId: Long, val screenshotId: Long)
 object SuggestionType {
     const val TITLE = "TITLE"
     const val NOTE = "NOTE"
+    const val VOCAB = "VOCAB"
+    /** A proposed category for a screenshot whose classification was uncertain. */
+    const val CATEGORY = "CATEGORY"
 }
 
 /** A proposal waiting for the user's decision. */
@@ -183,6 +264,9 @@ data class Suggestion(
     val items: String = "",
     val possibleTitleId: Long? = null,
     val dismissed: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val confidence: Double = 0.0,
+    /** Why this is in the review queue (see ReviewReason), empty when it is an ordinary suggestion. */
+    @ColumnInfo(defaultValue = "''") val reason: String = "",
 )
 
 @Entity(tableName = "reminder", indices = [Index("dueAt")])

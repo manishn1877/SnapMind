@@ -19,6 +19,12 @@ import app.snapmind.core.TitleMatch
 import app.snapmind.core.TitleMatcher
 import app.snapmind.core.TitleNormalizer
 import app.snapmind.core.WatchStatus
+import app.snapmind.core.VocabCandidate
+import app.snapmind.core.VocabDetector
+import app.snapmind.core.ConfidenceModel
+import app.snapmind.core.ReviewReason
+import app.snapmind.core.DataSource
+import app.snapmind.core.LearnStatus
 
 data class SearchResults(
     val screenshots: List<Screenshot> = emptyList(),
@@ -36,27 +42,29 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     val links = db.links()
     val watch = db.watch()
     val misc = db.misc()
+    val vocab = db.vocab()
 
     /** Stores OCR output and derived data. Safe to run again for the same screenshot. */
     suspend fun ingest(shotId: Long, text: String, boxes: String, hash: Long, mode: NoteMode): Unit = db.withTransaction {
         val shot = shots.get(shotId) ?: return@withTransaction
         val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
+        val corrections = misc.corrections().associate { it.key to Category.from(it.category) }
+        val result = ConfidenceModel.classify(text, shot.displayName, analysis.watch, corrections, "shot:$shotId")
+        val category = if (shot.categoryManual) Category.from(shot.category) else result.category
         shots.putOcr(OcrResult(shotId, text, boxes, clock()))
-        shots.update(
-            shot.copy(
-                category = if (shot.categoryManual) shot.category else analysis.category.name,
-                ocrState = OcrState.DONE,
-                dHash = hash,
-            ),
-        )
+        shots.update(shot.copy(category = category.name, ocrState = OcrState.DONE, dHash = hash, ocrError = null))
+        if (!shot.categoryManual && result.review != null && result.review != ReviewReason.POSSIBLE_DUPLICATE) {
+            misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.CATEGORY, label = category.label, kind = category.name,
+                body = result.runnerUp?.label.orEmpty(), confidence = result.confidence, reason = result.review.name))
+        }
         organize.clearAutoTags(shotId)
         analysis.tags.forEach { addTagInternal(shotId, it, manual = false) }
         val found = analysis.links + listOfNotNull(shot.sourceUrl?.let(LinkExtractor::normalizeWeb))
         found.forEach { saveLink(shotId, it) }
         reindex(shotId)
         when (mode) {
-            NoteMode.AUTOMATIC -> applyAnalysis(shotId, analysis)
-            NoteMode.SUGGESTION -> propose(shotId, analysis)
+            NoteMode.AUTOMATIC -> { applyAnalysis(shotId, analysis); applyVocab(shotId, text, analysis, true) }
+            NoteMode.SUGGESTION -> { propose(shotId, analysis); applyVocab(shotId, text, analysis, false) }
             NoteMode.MANUAL -> Unit
         }
     }
@@ -70,6 +78,9 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         if (watched != null) {
             val unsure = applyAnalysis(shotId, analysis)
             "Added ${watched.titles.size - unsure} title(s)" + if (unsure > 0) ", $unsure waiting for review" else ""
+        } else if (VocabDetector.detect(text).isNotEmpty()) {
+            val n = applyVocab(shotId, text, analysis, true)
+            if (n > 0) "Added $n vocabulary word(s)" else "Vocabulary words were already saved"
         } else {
             val draft = analysis.note ?: NoteGenerator.generate(text, Category.from(shot.category))
                 ?: return@withTransaction "There is not enough text to make a note"
@@ -81,11 +92,14 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     /** Returns the number of titles left for review. */
     private suspend fun applyAnalysis(shotId: Long, analysis: Analysis): Int {
         var unsure = 0
-        analysis.watch?.titles?.forEach { t ->
+        val corrections = misc.corrections().associate { it.key to it.category }
+        analysis.watch?.titles?.forEach { raw ->
+            // A kind the user chose before (e.g. "this is TV, not a movie") wins over detection.
+            val t = corrections["title:" + TitleNormalizer.key(raw.title)]?.let { raw.copy(kind = MediaKind.from(it)) } ?: raw
             when (val m = match(t)) {
-                is TitleMatch.Same -> if (watch.get(m.id)?.removed == true) { suggestTitle(shotId, t, null); unsure++ } else watch.attach(TitleScreenshot(m.id, shotId))
-                is TitleMatch.Uncertain -> { suggestTitle(shotId, t, m.id); unsure++ }
-                TitleMatch.New -> if (t.confidence == Confidence.LOW) { suggestTitle(shotId, t, null); unsure++ } else createTitle(t.title, t.kind, shotId)
+                is TitleMatch.Same -> if (watch.get(m.id)?.removed == true) { suggestTitle(shotId, t, null, ReviewReason.LOW_CONFIDENCE); unsure++ } else watch.attach(TitleScreenshot(m.id, shotId))
+                is TitleMatch.Uncertain -> { suggestTitle(shotId, t, m.id, ReviewReason.POSSIBLE_DUPLICATE); unsure++ }
+                TitleMatch.New -> if (ConfidenceModel.titleNeedsReview(t.confidence)) { suggestTitle(shotId, t, null, ReviewReason.LOW_CONFIDENCE); unsure++ } else createTitle(t.title, t.kind, shotId)
             }
         }
         analysis.note?.let { saveDraft(shotId, it) }
@@ -109,19 +123,108 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     private suspend fun match(t: DetectedTitle): TitleMatch =
         TitleMatcher.match(t.title, t.kind, watch.all().map { ExistingTitle(it.id, it.matchKey, MediaKind.from(it.kind)) })
 
-    private suspend fun suggestTitle(shotId: Long, t: DetectedTitle, possible: Long?) {
-        misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.TITLE, label = t.title, kind = t.kind.name, possibleTitleId = possible))
+    private suspend fun suggestTitle(shotId: Long, t: DetectedTitle, possible: Long?, reason: ReviewReason? = null) {
+        val conf = when (t.confidence) { Confidence.HIGH -> 0.9; Confidence.MEDIUM -> 0.6; Confidence.LOW -> 0.3 }
+        misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.TITLE, label = t.title, kind = t.kind.name, possibleTitleId = possible,
+            confidence = conf, reason = reason?.name.orEmpty()))
+    }
+
+    /** Vocabulary found in a screenshot. Returns how many words were added (automatic) or proposed. */
+    private suspend fun applyVocab(shotId: Long, text: String, analysis: Analysis, automatic: Boolean): Int {
+        if (analysis.watch != null) return 0
+        var n = 0
+        VocabDetector.detect(text).forEach { c ->
+            val existing = vocab.byKey(c.word.trim().lowercase())
+            when {
+                existing != null && !existing.removed -> vocab.attach(VocabScreenshot(existing.id, shotId))
+                existing != null -> Unit // the user deleted it; do not bring it back
+                automatic && c.confidence != Confidence.LOW -> { saveVocab(c, shotId, DataSource.OCR); n++ }
+                else -> {
+                    misc.suggest(Suggestion(screenshotId = shotId, type = SuggestionType.VOCAB, label = c.word, kind = "VOCAB", body = c.meaning,
+                        items = listOf(c.partOfSpeech, c.example, c.synonyms.joinToString(", "), c.antonyms.joinToString(", "), c.pronunciation).joinToString("\n"),
+                        confidence = if (c.confidence == Confidence.HIGH) 0.9 else if (c.confidence == Confidence.MEDIUM) 0.6 else 0.3,
+                        reason = if (automatic) ReviewReason.LOW_CONFIDENCE.name else ""))
+                }
+            }
+        }
+        return n
+    }
+
+    private suspend fun saveVocab(c: VocabCandidate, shotId: Long, source: DataSource): Long {
+        val key = c.word.trim().lowercase()
+        val id = vocab.byKey(key)?.id ?: vocab.insert(
+            Vocab(word = c.word.trim(), matchKey = key, meaning = c.meaning, example = c.example, synonyms = c.synonyms.joinToString(", "),
+                antonyms = c.antonyms.joinToString(", "), pronunciation = c.pronunciation, partOfSpeech = c.partOfSpeech,
+                source = source.name, createdAt = clock(), updatedAt = clock()),
+        )
+        vocab.attach(VocabScreenshot(id, shotId))
+        return id
+    }
+
+    /** Adds or edits a word by hand. Returns false if another word already has this spelling. */
+    suspend fun saveVocab(v: Vocab): Boolean = db.withTransaction {
+        val key = v.word.trim().lowercase()
+        if (key.isEmpty() || v.meaning.isBlank()) return@withTransaction false
+        val edited = v.copy(word = v.word.trim(), matchKey = key, userEdited = true, updatedAt = clock(), removed = false)
+        if (v.id == 0L) {
+            val old = vocab.byKey(key)
+            if (old != null && !old.removed) return@withTransaction false
+            if (old != null) { vocab.update(edited.copy(id = old.id, createdAt = old.createdAt)); true } else vocab.insert(edited.copy(createdAt = clock())) > 0
+        } else vocab.update(edited) == 1
+    }
+
+    suspend fun setLearnStatus(id: Long, status: LearnStatus) {
+        val v = vocab.get(id) ?: return
+        vocab.update(v.copy(status = status.name, updatedAt = clock()))
+    }
+
+    suspend fun removeVocab(id: Long) {
+        val v = vocab.get(id) ?: return
+        vocab.update(v.copy(removed = true, updatedAt = clock()))
+    }
+
+    /** Records that the user chose this kind for a title so later processing keeps it. */
+    suspend fun correctTitleKind(titleId: Long, kind: MediaKind) = db.withTransaction {
+        val t = watch.get(titleId) ?: return@withTransaction
+        misc.putCorrection(CorrectionRow("title:${t.matchKey}", kind.name, clock()))
+        val key = t.matchKey
+        if (watch.all().none { it.id != t.id && it.matchKey == key && it.kind == kind.name }) {
+            watch.updateTitle(t.copy(kind = kind.name, userEdited = true))
+            watch.removeEntries(titleId)
+            watch.addEntry(WatchlistEntry(ensureList(kind.listName, kind), titleId))
+        }
+    }
+
+    /** Merges [from] into [into]: screenshots and links move over, the user's progress on [into] is kept, [from] is removed. */
+    suspend fun mergeTitles(from: Long, into: Long): Unit = db.withTransaction {
+        if (from == into) return@withTransaction
+        val a = watch.get(from) ?: return@withTransaction
+        val b = watch.get(into) ?: return@withTransaction
+        watch.attachments().filter { it.titleId == from }.forEach { watch.attach(TitleScreenshot(into, it.screenshotId)) }
+        watch.updateTitle(
+            b.copy(
+                rating = b.rating ?: a.rating, notes = listOf(b.notes, a.notes).filter { it.isNotBlank() }.distinct().joinToString("\n\n"),
+                sourceLink = b.sourceLink.ifBlank { a.sourceLink }, genre = b.genre.ifBlank { a.genre }, year = b.year ?: a.year,
+                status = if (WatchStatus.from(b.status) == WatchStatus.PLANNED) a.status else b.status,
+                completedAt = b.completedAt ?: a.completedAt, userEdited = true,
+            ),
+        )
+        removeTitle(from)
     }
 
     /** Creates or revives a title and files it in the default list for its kind. Never alters progress. */
-    suspend fun createTitle(name: String, kind: MediaKind, shotId: Long? = null): Long = db.withTransaction {
+    suspend fun createTitle(
+        name: String, kind: MediaKind, shotId: Long? = null,
+        source: DataSource = DataSource.OCR, year: Int? = null, genre: String = "", sourceLink: String = "",
+    ): Long = db.withTransaction {
         val key = TitleNormalizer.key(name)
         val existing = watch.all().firstOrNull { it.matchKey == key && it.kind == kind.name }
         val id = if (existing != null) {
             if (existing.removed) watch.updateTitle(existing.copy(removed = false))
             existing.id
         } else {
-            watch.insertTitle(MediaTitle(title = name.trim(), matchKey = key, kind = kind.name, createdAt = clock()))
+            watch.insertTitle(MediaTitle(title = name.trim(), matchKey = key, kind = kind.name, createdAt = clock(), source = source.name,
+                year = year, genre = genre, sourceLink = sourceLink, userEdited = source == DataSource.USER))
         }
         if (existing == null || existing.removed) watch.addEntry(WatchlistEntry(ensureList(kind.listName, kind), id))
         if (shotId != null) watch.attach(TitleScreenshot(id, shotId))
@@ -134,13 +237,14 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     /** Only ever called from a user action. */
     suspend fun setStatus(titleId: Long, status: WatchStatus): Unit = db.withTransaction {
         val t = watch.get(titleId) ?: return@withTransaction
-        val completed = if (status == WatchStatus.WATCHED) t.completedAt ?: clock() else null
-        watch.updateTitle(t.copy(status = status.name, completedAt = completed))
+        val completed = if (status == WatchStatus.COMPLETED) t.completedAt ?: clock() else null
+        val started = if (status == WatchStatus.WATCHING || status == WatchStatus.COMPLETED) t.startedAt ?: clock() else t.startedAt
+        watch.updateTitle(t.copy(status = status.name, completedAt = completed, startedAt = started, userEdited = true))
     }
 
     /** Returns false if another entry of the same kind already has this name. */
     suspend fun saveTitle(updated: MediaTitle): Boolean =
-        watch.updateTitle(updated.copy(matchKey = TitleNormalizer.key(updated.title))) == 1
+        watch.updateTitle(updated.copy(matchKey = TitleNormalizer.key(updated.title), userEdited = true)) == 1
 
     suspend fun removeTitle(titleId: Long): Unit = db.withTransaction {
         val t = watch.get(titleId) ?: return@withTransaction
@@ -158,6 +262,15 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         if (s.type == SuggestionType.TITLE) {
             if (mergeInto != null) watch.attach(TitleScreenshot(mergeInto, s.screenshotId))
             else createTitle(s.label, MediaKind.from(s.kind), s.screenshotId)
+        } else if (s.type == SuggestionType.VOCAB) {
+            val f = s.items.lines()
+            saveVocab(
+                VocabCandidate(s.label, s.body, f.getOrElse(0) { "" }, f.getOrElse(1) { "" }, f.getOrElse(2) { "" }.split(',').map { it.trim() }.filter { it.isNotEmpty() },
+                    f.getOrElse(3) { "" }.split(',').map { it.trim() }.filter { it.isNotEmpty() }, f.getOrElse(4) { "" }, Confidence.HIGH),
+                s.screenshotId, DataSource.OCR,
+            )
+        } else if (s.type == SuggestionType.CATEGORY) {
+            setCategory(s.screenshotId, Category.from(s.kind))
         } else {
             saveDraft(s.screenshotId, NoteDraft(NoteKind.from(s.kind), s.label, s.body, s.items.lines().filter { it.isNotBlank() }))
         }
@@ -186,12 +299,55 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         id
     }
 
-    suspend fun createNote(title: String, body: String): Long =
-        notes.insert(Note(kind = NoteKind.GENERAL.name, title = title, generated = "", userText = body, createdAt = clock(), updatedAt = clock()))
+    /** A note typed by the user. It never needs a screenshot; one can be attached later. */
+    suspend fun createNote(
+        title: String, body: String, kind: NoteKind = NoteKind.GENERAL, items: List<String> = emptyList(),
+        labels: List<String> = emptyList(), color: Int = 0, screenshotId: Long? = null,
+    ): Long = db.withTransaction {
+        val id = notes.insert(Note(kind = kind.name, title = title, generated = "", userText = body, createdAt = clock(), updatedAt = clock(), color = color, source = DataSource.USER.name))
+        items.filter { it.isNotBlank() }.forEachIndexed { i, t -> notes.insertItem(NoteItem(noteId = id, text = t.trim(), position = i)) }
+        labels.map { it.trim() }.filter { it.isNotEmpty() }.forEach { notes.addLabel(NoteLabel(id, it)) }
+        if (screenshotId != null) notes.attach(NoteScreenshot(id, screenshotId))
+        id
+    }
 
     suspend fun editNote(id: Long, title: String, userText: String?) {
         val n = notes.get(id) ?: return
         notes.update(n.copy(title = title, userText = userText, updatedAt = clock()))
+    }
+
+    suspend fun setPinned(ids: List<Long>, pinned: Boolean) = db.withTransaction { ids.forEach { id -> notes.get(id)?.let { notes.update(it.copy(pinned = pinned)) } } }
+    suspend fun setArchived(ids: List<Long>, archived: Boolean) = db.withTransaction { ids.forEach { id -> notes.get(id)?.let { notes.update(it.copy(archived = archived, pinned = if (archived) false else it.pinned)) } } }
+    suspend fun trash(ids: List<Long>) = db.withTransaction { ids.forEach { id -> notes.get(id)?.let { notes.update(it.copy(trashedAt = clock(), pinned = false)) } } }
+    suspend fun restoreFromTrash(ids: List<Long>) = db.withTransaction { ids.forEach { id -> notes.get(id)?.let { notes.update(it.copy(trashedAt = null)) } } }
+    suspend fun setColor(ids: List<Long>, color: Int) = db.withTransaction { ids.forEach { id -> notes.get(id)?.let { notes.update(it.copy(color = color)) } } }
+    suspend fun deleteForever(id: Long) { notes.get(id)?.let { notes.delete(it) } }
+    suspend fun purgeOldTrash(days: Int = 30) = notes.purgeTrash(clock() - days * 86_400_000L)
+
+    suspend fun setLabels(noteId: Long, labels: List<String>) = db.withTransaction {
+        notes.clearLabels(noteId)
+        labels.map { it.trim().take(30) }.filter { it.isNotEmpty() }.distinct().forEach { notes.addLabel(NoteLabel(noteId, it)) }
+    }
+
+    /** A copy with the same content, items, labels and sources; timestamps are new. */
+    suspend fun duplicateNote(id: Long): Long? = db.withTransaction {
+        val n = notes.get(id) ?: return@withTransaction null
+        val copy = notes.insert(n.copy(id = 0, title = n.title + " (copy)", dedupeKey = null, pinned = false, archived = false, trashedAt = null, createdAt = clock(), updatedAt = clock()))
+        notes.items(id).forEach { notes.insertItem(it.copy(id = 0, noteId = copy)) }
+        notes.labels().filter { it.noteId == id }.forEach { notes.addLabel(it.copy(noteId = copy)) }
+        notes.attachments().filter { it.noteId == id }.forEach { notes.attach(it.copy(noteId = copy)) }
+        copy
+    }
+
+    suspend fun toggleItem(item: NoteItem) { notes.updateItem(item.copy(checked = !item.checked)); notes.get(item.noteId)?.let { notes.update(it.copy(updatedAt = clock())) } }
+
+    /** Saves a link by hand. Returns null when [input] is not a web link; never opens it. */
+    suspend fun saveLinkManually(input: String, title: String = "", description: String = "", category: String = "", screenshotId: Long? = null, noteId: Long? = null): Long? {
+        val link = LinkExtractor.normalizeWeb(input.trim()) ?: return null
+        val key = LinkExtractor.dedupeKey(link)
+        links.savedByKey(key)?.let { return it.id }
+        return links.insertSaved(SavedLink(url = link.value, dedupeKey = key, title = title.trim(), description = description.trim(), domain = link.domain.orEmpty(),
+            category = category.trim(), screenshotId = screenshotId, noteId = noteId, createdAt = clock())).takeIf { it > 0 }
     }
 
     suspend fun saveLink(shotId: Long, link: DetectedLink) {
@@ -210,6 +366,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
 
     suspend fun setCategory(shotId: Long, category: Category) = db.withTransaction {
         shots.get(shotId)?.let { shots.update(it.copy(category = category.name, categoryManual = true)) }
+        misc.putCorrection(CorrectionRow("shot:$shotId", category.name, clock()))
         reindex(shotId)
     }
 

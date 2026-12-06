@@ -96,14 +96,23 @@ interface NoteDao {
     @Insert suspend fun insert(n: Note): Long
     @Update suspend fun update(n: Note)
     @Delete suspend fun delete(n: Note)
-    @Query("SELECT * FROM note ORDER BY updatedAt DESC") fun observeAll(): Flow<List<Note>>
+    @Query("SELECT * FROM note WHERE trashedAt IS NULL ORDER BY pinned DESC, updatedAt DESC") fun observeAll(): Flow<List<Note>>
+    @Query("SELECT * FROM note WHERE trashedAt IS NOT NULL ORDER BY trashedAt DESC") fun observeTrashed(): Flow<List<Note>>
+    @Query("DELETE FROM note WHERE trashedAt IS NOT NULL AND trashedAt < :before") suspend fun purgeTrash(before: Long)
+    @Query("DELETE FROM note WHERE trashedAt IS NOT NULL") suspend fun emptyTrash()
+    @Query("SELECT * FROM note_label") fun observeLabels(): Flow<List<NoteLabel>>
+    @Query("SELECT * FROM note_label") suspend fun labels(): List<NoteLabel>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addLabel(l: NoteLabel)
+    @Query("DELETE FROM note_label WHERE noteId = :note AND label = :label") suspend fun removeLabel(note: Long, label: String)
+    @Query("DELETE FROM note_label WHERE noteId = :note") suspend fun clearLabels(note: Long)
+    @Query("UPDATE note_label SET label = :new WHERE label = :old") suspend fun renameLabel(old: String, new: String)
     @Query("SELECT * FROM note") suspend fun all(): List<Note>
     @Query("SELECT * FROM note WHERE id = :id") fun observe(id: Long): Flow<Note?>
     @Query("SELECT * FROM note WHERE id = :id") suspend fun get(id: Long): Note?
     @Query("SELECT * FROM note WHERE dedupeKey = :key LIMIT 1") suspend fun byKey(key: String): Note?
     @Query("SELECT note.* FROM note JOIN note_screenshot ON note.id = noteId WHERE screenshotId = :shot AND kind = :kind LIMIT 1") suspend fun forScreenshot(shot: Long, kind: String): Note?
     @Query("SELECT note.* FROM note JOIN note_screenshot ON note.id = noteId WHERE screenshotId = :shot") fun observeForScreenshot(shot: Long): Flow<List<Note>>
-    @Query("SELECT * FROM note WHERE title LIKE '%' || :q || '%' OR generated LIKE '%' || :q || '%' OR userText LIKE '%' || :q || '%' ORDER BY updatedAt DESC LIMIT 50") suspend fun search(q: String): List<Note>
+    @Query("SELECT * FROM note WHERE trashedAt IS NULL AND (title LIKE '%' || :q || '%' OR generated LIKE '%' || :q || '%' OR userText LIKE '%' || :q || '%') ORDER BY updatedAt DESC LIMIT 50") suspend fun search(q: String): List<Note>
 
     @Insert suspend fun insertItem(i: NoteItem): Long
     @Update suspend fun updateItem(i: NoteItem)
@@ -124,6 +133,12 @@ interface LinkDao {
     @Query("SELECT * FROM link") suspend fun all(): List<Link>
     @Query("SELECT * FROM link WHERE screenshotId = :shot AND dismissed = 0") fun forScreenshot(shot: Long): Flow<List<Link>>
     @Query("SELECT link.* FROM link JOIN note_screenshot ON link.screenshotId = note_screenshot.screenshotId WHERE noteId = :note AND dismissed = 0 GROUP BY dedupeKey") fun forNote(note: Long): Flow<List<Link>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertSaved(l: SavedLink): Long
+    @Update(onConflict = OnConflictStrategy.IGNORE) suspend fun updateSaved(l: SavedLink): Int
+    @Delete suspend fun deleteSaved(l: SavedLink)
+    @Query("SELECT * FROM saved_link ORDER BY createdAt DESC") fun observeSaved(): Flow<List<SavedLink>>
+    @Query("SELECT * FROM saved_link") suspend fun savedAll(): List<SavedLink>
+    @Query("SELECT * FROM saved_link WHERE dedupeKey = :key") suspend fun savedByKey(key: String): SavedLink?
     @Query("SELECT * FROM link WHERE dismissed = 0 AND value LIKE '%' || :q || '%' GROUP BY dedupeKey LIMIT 50") suspend fun search(q: String): List<Link>
 }
 
@@ -152,6 +167,9 @@ interface WatchDao {
 
 @Dao
 interface MiscDao {
+    @Query("SELECT * FROM correction") suspend fun corrections(): List<CorrectionRow>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putCorrection(c: CorrectionRow)
+    @Query("DELETE FROM correction WHERE `key` = :key") suspend fun deleteCorrection(key: String)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun suggest(s: Suggestion): Long
     @Update suspend fun update(s: Suggestion)
     @Query("SELECT * FROM suggestion WHERE dismissed = 0 ORDER BY id DESC") fun suggestions(): Flow<List<Suggestion>>
@@ -163,4 +181,18 @@ interface MiscDao {
     @Query("SELECT * FROM reminder WHERE id = :id") suspend fun reminder(id: Long): Reminder?
     @Query("SELECT * FROM reminder ORDER BY done, dueAt") fun reminders(): Flow<List<Reminder>>
     @Query("SELECT * FROM reminder") suspend fun allReminders(): List<Reminder>
+}
+
+@Dao
+interface VocabDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(v: Vocab): Long
+    @Update(onConflict = OnConflictStrategy.IGNORE) suspend fun update(v: Vocab): Int
+    @Query("SELECT * FROM vocab WHERE id = :id") suspend fun get(id: Long): Vocab?
+    @Query("SELECT * FROM vocab WHERE matchKey = :key") suspend fun byKey(key: String): Vocab?
+    @Query("SELECT * FROM vocab") suspend fun all(): List<Vocab>
+    @Query("SELECT * FROM vocab WHERE removed = 0 ORDER BY word COLLATE NOCASE") fun observeAll(): Flow<List<Vocab>>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun attach(v: VocabScreenshot)
+    @Query("SELECT * FROM vocab_screenshot") suspend fun attachments(): List<VocabScreenshot>
+    @Query("SELECT screenshot.* FROM screenshot JOIN vocab_screenshot ON screenshot.id = screenshotId WHERE vocabId = :vocab ORDER BY dateAdded DESC") fun sources(vocab: Long): Flow<List<Screenshot>>
+    @Query("SELECT vocab.* FROM vocab JOIN vocab_screenshot ON vocab.id = vocabId WHERE screenshotId = :shot AND removed = 0") fun forScreenshot(shot: Long): Flow<List<Vocab>>
 }

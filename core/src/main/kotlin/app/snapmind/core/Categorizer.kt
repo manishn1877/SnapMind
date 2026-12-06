@@ -2,8 +2,8 @@ package app.snapmind.core
 
 enum class Category(val label: String) {
     CHATS("Chats"), DOCUMENTS("Documents"), PAYMENTS("Payments"), WEBSITES("Websites"),
-    SOCIAL("Social media"), MOVIES("Movies"), ANIME("Anime"), SHOPPING("Shopping"),
-    EDUCATION("Education"), PROGRAMMING("Programming"), TRAVEL("Travel"), FOOD("Food"),
+    SOCIAL("Social media"), MOVIES("Movies"), TV("TV shows"), ANIME("Anime"), VOCABULARY("Vocabulary"), IDEAS("Ideas"), SHOPPING("Shopping"),
+    EDUCATION("Study"), PROGRAMMING("Programming"), TRAVEL("Travel"), FOOD("Food"),
     GAMES("Games"), OTHER("Other");
 
     companion object {
@@ -30,16 +30,30 @@ object Categorizer {
         Category.GAMES to rules("achievement unlocked", "game over", "level up", "playstation", "xbox", "nintendo", weak = listOf("score", "level", "player", "quest", "rank", "match", "game", "steam")),
         Category.ANIME to rules("anime", "manga", "crunchyroll", "myanimelist", "anilist", weak = listOf("episode", "season", "otaku", "shonen")),
         Category.MOVIES to rules("imdb", "netflix", "movie", "movies", "prime video", "hotstar", "rotten tomatoes", "tv series", "web series", weak = listOf("watch", "film", "trailer", "episode", "season", "cinema", "director", "cast")),
+        Category.TV to rules("tv show", "tv shows", "web series", "season \\d+ episode", "binge", weak = listOf("episode", "season", "series", "showrunner")),
+        Category.VOCABULARY to rules("vocabulary", "word of the day", "synonyms?:", "antonyms?:", "meaning:", "definition:", weak = listOf("noun", "verb", "adjective", "adverb", "pronunciation", "example sentence")),
+        Category.IDEAS to rules("my idea", "idea:", "brainstorm", "to-?do", "note to self", weak = listOf("plan", "concept", "maybe")),
         Category.DOCUMENTS to rules("terms and conditions", "dear sir", "to whom it may concern", "signature", weak = listOf("document", "page \\d+", "certificate", "application", "subject", "pdf")),
         Category.WEBSITES to rules(weak = listOf("https?://\\S+", "www\\.\\S+", "privacy policy", "sign in", "cookies", "read more")),
     ).mapValues { (_, list) -> list.map { (p, w) -> Regex("(?<![A-Za-z])(?:$p)(?![A-Za-z])", RegexOption.IGNORE_CASE) to w } }
 
-    private const val THRESHOLD = 3
+    internal const val THRESHOLD = 3
+
+    /** All categories with evidence, strongest first. */
+    fun rank(text: String, fileName: String = "", watch: WatchDetection? = null): List<Classification> {
+        val top = classify(text, fileName, watch)
+        if (watch != null && watch.titles.size >= 2 && top.score == 10) return listOf(top)
+        val haystack = "$text\n${fileName.replace('_', ' ')}"
+        return table.map { (category, patterns) ->
+            Classification(category, patterns.sumOf { (re, weight) -> if (re.containsMatchIn(haystack)) weight else 0 })
+        }.filter { it.score > 0 }.sortedByDescending { it.score }
+    }
 
     fun classify(text: String, fileName: String = "", watch: WatchDetection? = null): Classification {
         if (watch != null && watch.titles.size >= 2) {
             if (watch.kind == MediaKind.ANIME) return Classification(Category.ANIME, 10)
             if (watch.kind == MediaKind.GAME) return Classification(Category.GAMES, 10)
+            if (watch.kind == MediaKind.TV || watch.kind == MediaKind.WEB_SERIES) return Classification(Category.TV, 10)
             if (watch.kind != MediaKind.BOOK) return Classification(Category.MOVIES, 10)
         }
         val haystack = "$text\n${fileName.replace('_', ' ')}"

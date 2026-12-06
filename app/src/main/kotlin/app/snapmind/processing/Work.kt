@@ -99,11 +99,11 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
                 } catch (e: Exception) {
                     Log.w("SnapMind", "Text recognition failed for screenshot ${shot.id}", e)
                     val attempts = shot.ocrAttempts + 1
-                    repo.shots.update(shot.copy(ocrAttempts = attempts, ocrState = if (attempts >= 3) OcrState.FAILED else OcrState.PENDING))
+                    repo.shots.update(shot.copy(ocrAttempts = attempts, ocrState = if (attempts >= 3) OcrState.FAILED else OcrState.PENDING, ocrError = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}"))
                     failures++
                 } catch (e: OutOfMemoryError) {
                     Log.w("SnapMind", "Image too large to read: ${shot.id}", e)
-                    repo.shots.update(shot.copy(ocrState = OcrState.FAILED))
+                    repo.shots.update(shot.copy(ocrState = OcrState.FAILED, ocrError = "Image too large to read"))
                 }
             }
         }

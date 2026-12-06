@@ -48,11 +48,11 @@ class RepositoryTest {
     @Test fun fiveScreenshotsGiveOneEntryEachAndKeepProgress() = runBlocking {
         read(shot(1), anime)
         val note = repo.watch.all().single { it.title == "Death Note" }
-        assertEquals("UNWATCHED", note.status)
-        repo.setStatus(note.id, WatchStatus.WATCHED)
+        assertEquals("PLANNED", note.status)
+        repo.setStatus(note.id, WatchStatus.COMPLETED)
         for (n in 2..5) read(shot(n), anime)
         assertEquals(3, repo.watch.all().size)
-        assertEquals("WATCHED", repo.watch.get(note.id)!!.status)
+        assertEquals("COMPLETED", repo.watch.get(note.id)!!.status)
         assertEquals(5, repo.watch.attachments().count { it.titleId == note.id })
     }
 
@@ -132,14 +132,14 @@ class RepositoryTest {
     @Test fun backupRoundTripNeverLowersProgress() = runBlocking {
         read(shot(1), anime)
         val title = repo.createTitle("Interstellar", MediaKind.MOVIE)
-        repo.setStatus(title, WatchStatus.WATCHED)
+        repo.setStatus(title, WatchStatus.COMPLETED)
         val json = Backup(repo).export()
         db.clearAllTables()
         shot(1)
         repo.createTitle("Interstellar", MediaKind.MOVIE)
         Backup(repo).restore(json)
         assertEquals(4, repo.watch.all().size)
-        assertEquals("WATCHED", repo.watch.all().single { it.title == "Interstellar" }.status)
+        assertEquals("COMPLETED", repo.watch.all().single { it.title == "Interstellar" }.status)
         repo.setStatus(repo.watch.all().single { it.title == "Death Note" }.id, WatchStatus.DROPPED)
         Backup(repo).restore(json)
         assertEquals("DROPPED", repo.watch.all().single { it.title == "Death Note" }.status)
@@ -159,5 +159,90 @@ class RepositoryTest {
         assertEquals("Dune", second.watch().all().single().title)
         assertEquals("WATCHING", second.watch().all().single().status)
         second.close()
+    }
+}
+
+@RunWith(AndroidJUnit4::class)
+class RepositoryV2Test {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private lateinit var db: AppDatabase
+    private lateinit var repo: Repository
+
+    @Before fun open() { db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build(); repo = Repository(db) }
+    @After fun close() = db.close()
+
+    private suspend fun shot(n: Int) = repo.shots.insert(Screenshot(uri = "content://t/$n", displayName = "S_$n.png", sizeBytes = n.toLong(), dateAdded = n * 1000L))
+
+    @Test fun manualNotesNeedNoScreenshotAndSupportPinArchiveTrashUndoDuplicate() = runBlocking {
+        val id = repo.createNote("Groceries", "milk", app.snapmind.core.NoteKind.CHECKLIST, items = listOf("milk", "eggs"), labels = listOf("home"))
+        assertEquals("USER", repo.notes.get(id)!!.source)
+        repo.setPinned(listOf(id), true); assertTrue(repo.notes.get(id)!!.pinned)
+        repo.setArchived(listOf(id), true); repo.notes.get(id)!!.let { assertTrue(it.archived); assertTrue(!it.pinned) }
+        val copy = repo.duplicateNote(id)!!
+        assertEquals(2, repo.notes.items(copy).size); assertEquals(listOf("home"), repo.notes.labels().filter { it.noteId == copy }.map { it.label })
+        repo.trash(listOf(id)); assertTrue(repo.notes.observeAll().first().none { it.id == id })
+        repo.restoreFromTrash(listOf(id)); assertTrue(repo.notes.observeAll().first().any { it.id == id })
+        assertEquals("Groceries (copy)", repo.notes.get(copy)!!.title)
+    }
+
+    @Test fun trashPurgeOnlyRemovesOldTrash() = runBlocking {
+        val a = repo.createNote("old", "x"); val b = repo.createNote("new", "y")
+        repo.trash(listOf(a)); repo.notes.purgeTrash(Long.MAX_VALUE)
+        assertEquals(null, repo.notes.get(a)); assertTrue(repo.notes.get(b) != null)
+    }
+
+    @Test fun vocabularyIsOnlyRealWordsAndNeverRevivedAfterDelete() = runBlocking {
+        val s = shot(1)
+        repo.ingest(s, "Vocabulary\n1. ephemeral - lasting a very short time\n2. ubiquitous - found everywhere", "[]", 1, NoteMode.AUTOMATIC)
+        assertEquals(2, repo.vocab.all().size)
+        val w = repo.vocab.all().first { it.word == "ephemeral" }
+        repo.setLearnStatus(w.id, app.snapmind.core.LearnStatus.LEARNED); repo.removeVocab(w.id)
+        repo.ingest(s, "Vocabulary\n1. ephemeral - lasting a very short time\n2. ubiquitous - found everywhere", "[]", 1, NoteMode.AUTOMATIC)
+        assertTrue(repo.vocab.get(w.id)!!.removed); assertEquals("LEARNED", repo.vocab.get(w.id)!!.status)
+        val n = shot(2)
+        repo.ingest(n, "Total: 450 rupees\nStatus: delivered\nName: Ravi", "[]", 1, NoteMode.AUTOMATIC)
+        assertEquals(2, repo.vocab.all().size)
+    }
+
+    @Test fun manualVocabularyRejectsDuplicates() = runBlocking {
+        val now = 1L
+        assertTrue(repo.saveVocab(app.snapmind.data.Vocab(word = "Candid", matchKey = "", meaning = "honest", createdAt = now, updatedAt = now, source = "USER")))
+        assertTrue(!repo.saveVocab(app.snapmind.data.Vocab(word = "candid", matchKey = "", meaning = "again", createdAt = now, updatedAt = now)))
+        assertTrue(!repo.saveVocab(app.snapmind.data.Vocab(word = "x", matchKey = "", meaning = " ", createdAt = now, updatedAt = now)))
+    }
+
+    @Test fun statusesPlannedToCompletedNeverAutomaticAndMergeKeepsProgress() = runBlocking {
+        val a = repo.createTitle("Death Note", MediaKind.ANIME, source = app.snapmind.core.DataSource.USER, year = 2006, genre = "Thriller")
+        val b = repo.createTitle("Deathnote 2", MediaKind.ANIME)
+        assertEquals("PLANNED", repo.watch.get(a)!!.status)
+        repo.setStatus(a, WatchStatus.ON_HOLD); assertEquals("ON_HOLD", repo.watch.get(a)!!.status)
+        repo.setStatus(a, WatchStatus.COMPLETED); assertTrue(repo.watch.get(a)!!.completedAt != null)
+        repo.mergeTitles(b, a)
+        assertTrue(repo.watch.get(b)!!.removed); assertEquals("COMPLETED", repo.watch.get(a)!!.status); assertEquals(2006, repo.watch.get(a)!!.year)
+    }
+
+    @Test fun userCorrectionOfCategoryIsRemembered() = runBlocking {
+        val s = shot(1)
+        repo.ingest(s, "payment successful upi transaction id paid to Ravi", "[]", 1, NoteMode.MANUAL)
+        repo.setCategory(s, app.snapmind.core.Category.IDEAS)
+        repo.ingest(s, "payment successful upi transaction id paid to Ravi", "[]", 1, NoteMode.MANUAL)
+        assertEquals("IDEAS", repo.shots.get(s)!!.category)
+    }
+
+    @Test fun manualLinkIsNormalisedDeduplicatedAndNotOpened() = runBlocking {
+        val a = repo.saveLinkManually("example.com/path?utm_source=x", title = "Ex")
+        val b = repo.saveLinkManually("https://example.com/path?utm_source=x")
+        assertTrue(a != null); assertEquals(a, b)
+        assertEquals(null, repo.saveLinkManually("not a link"))
+    }
+
+    @Test fun backupRoundTripKeepsNewFields() = runBlocking {
+        val n = repo.createNote("Pinned", "text", labels = listOf("work")); repo.setPinned(listOf(n), true)
+        repo.saveVocab(app.snapmind.data.Vocab(word = "Lucid", matchKey = "", meaning = "clear", createdAt = 1, updatedAt = 1))
+        val json = Backup(repo).export()
+        db.clearAllTables()
+        Backup(repo).restore(json)
+        assertTrue(repo.notes.all().single().pinned); assertEquals(listOf("work"), repo.notes.labels().map { it.label })
+        assertEquals("Lucid", repo.vocab.all().single().word)
     }
 }

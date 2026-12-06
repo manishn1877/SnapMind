@@ -81,11 +81,11 @@ fun WatchlistScreen(nav: NavHostController) {
             ListItem(
                 leadingContent = {
                     Checkbox(
-                        checked = t.status == WatchStatus.WATCHED.name,
-                        onCheckedChange = { on -> app.scope.launch { repo.setStatus(t.id, if (on) WatchStatus.WATCHED else WatchStatus.UNWATCHED) } },
+                        checked = t.status == WatchStatus.COMPLETED.name,
+                        onCheckedChange = { on -> app.scope.launch { repo.setStatus(t.id, if (on) WatchStatus.COMPLETED else WatchStatus.PLANNED) } },
                     )
                 },
-                headlineContent = { Text(t.title, textDecoration = if (t.status == WatchStatus.WATCHED.name) TextDecoration.LineThrough else null) },
+                headlineContent = { Text(t.title, textDecoration = if (t.status == WatchStatus.COMPLETED.name) TextDecoration.LineThrough else null) },
                 supportingContent = { Text(listOfNotNull(MediaKind.from(t.kind).label, WatchStatus.from(t.status).label, t.rating?.let { "★ $it/10" }).joinToString(" · ")) },
                 modifier = Modifier.clickable { nav.navigate("title/${t.id}") },
             )

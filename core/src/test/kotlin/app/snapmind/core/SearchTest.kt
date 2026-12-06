@@ -10,14 +10,14 @@ class SearchTest {
     @Test fun unwatchedAnime() {
         val q = p("Find the anime I haven't watched.")
         assertEquals(MediaKind.ANIME, q.mediaKind)
-        assertEquals(WatchStatus.UNWATCHED, q.status)
+        assertEquals(WatchStatus.PLANNED, q.status)
         assertTrue(q.terms.isEmpty())
     }
 
     @Test fun completedMovies() {
         val q = p("Find all movies marked completed.")
         assertEquals(MediaKind.MOVIE, q.mediaKind)
-        assertEquals(WatchStatus.WATCHED, q.status)
+        assertEquals(WatchStatus.COMPLETED, q.status)
     }
 
     @Test fun payments() = assertEquals(Category.PAYMENTS, p("Show screenshots containing payment information.").category)

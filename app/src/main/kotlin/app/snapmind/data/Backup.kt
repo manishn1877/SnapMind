@@ -3,6 +3,7 @@ package app.snapmind.data
 import androidx.room.withTransaction
 import app.snapmind.core.TitleNormalizer
 import app.snapmind.core.MediaKind
+import app.snapmind.core.WatchStatus
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,7 +14,7 @@ import org.json.JSONObject
 class Backup(private val repo: Repository) {
     companion object {
         const val FORMAT = "snapmind-backup"
-        const val VERSION = 1
+        const val VERSION = 2
         const val MAX_BYTES = 30 * 1024 * 1024
     }
 
@@ -25,6 +26,7 @@ class Backup(private val repo: Repository) {
 
     suspend fun export(): String = repo.db.withTransaction {
         val tags = repo.organize.allTags().associate { it.id to it.name }
+        val labelsByNote = repo.notes.labels().groupBy({ it.noteId }, { it.label })
         JSONObject()
             .put("format", FORMAT).put("version", VERSION)
             .put("screenshots", array(repo.shots.all()) { s ->
@@ -41,12 +43,14 @@ class Backup(private val repo: Repository) {
                 JSONObject().put("kind", n.kind).put("title", n.title).put("generated", n.generated)
                     .put("userText", n.userText ?: JSONObject.NULL).put("key", n.dedupeKey ?: JSONObject.NULL)
                     .put("created", n.createdAt).put("updated", n.updatedAt)
-                    .put("id", n.id)
+                    .put("id", n.id).put("pinned", n.pinned).put("archived", n.archived)
+                    .put("trashed", n.trashedAt ?: JSONObject.NULL).put("color", n.color).put("source", n.source)
             })
             .also { root ->
                 val notes = root.getJSONArray("notes")
                 for (i in 0 until notes.length()) {
                     val n = notes.getJSONObject(i)
+                    n.put("labels", JSONArray(labelsByNote[n.getLong("id")].orEmpty()))
                     n.put("items", array(repo.notes.items(n.getLong("id"))) { JSONObject().put("text", it.text).put("checked", it.checked).put("position", it.position) })
                 }
             }
@@ -55,7 +59,22 @@ class Backup(private val repo: Repository) {
                 JSONObject().put("id", t.id).put("title", t.title).put("kind", t.kind).put("status", t.status)
                     .put("rating", t.rating ?: JSONObject.NULL).put("notes", t.notes)
                     .put("completed", t.completedAt ?: JSONObject.NULL).put("created", t.createdAt).put("removed", t.removed)
+                    .put("year", t.year ?: JSONObject.NULL).put("genre", t.genre).put("sourceLink", t.sourceLink)
+                    .put("started", t.startedAt ?: JSONObject.NULL).put("source", t.source).put("edited", t.userEdited)
             })
+            .put("vocab", array(repo.vocab.all()) { v ->
+                JSONObject().put("id", v.id).put("word", v.word).put("meaning", v.meaning).put("explanation", v.explanation)
+                    .put("example", v.example).put("context", v.context).put("synonyms", v.synonyms).put("antonyms", v.antonyms)
+                    .put("pronunciation", v.pronunciation).put("pos", v.partOfSpeech).put("status", v.status).put("notes", v.notes)
+                    .put("source", v.source).put("edited", v.userEdited).put("removed", v.removed)
+                    .put("created", v.createdAt).put("updated", v.updatedAt)
+            })
+            .put("vocabSources", array(repo.vocab.attachments()) { JSONObject().put("vocab", it.vocabId).put("shot", it.screenshotId) })
+            .put("savedLinks", array(repo.links.savedAll()) { l ->
+                JSONObject().put("url", l.url).put("key", l.dedupeKey).put("title", l.title).put("description", l.description)
+                    .put("domain", l.domain).put("category", l.category).put("source", l.source).put("created", l.createdAt)
+            })
+            .put("corrections", array(repo.misc.corrections()) { JSONObject().put("key", it.key).put("category", it.category).put("at", it.updatedAt) })
             .put("titleSources", array(repo.watch.attachments()) { JSONObject().put("title", it.titleId).put("shot", it.screenshotId) })
             .put("lists", array(repo.watch.lists()) { JSONObject().put("id", it.id).put("name", it.name).put("kind", it.kind) })
             .put("entries", array(repo.watch.entries()) { JSONObject().put("list", it.listId).put("title", it.titleId) })
@@ -112,9 +131,12 @@ class Backup(private val repo: Repository) {
                 val same = repo.notes.all().firstOrNull { it.createdAt == created && it.title == title }
                 val id = same?.id ?: repo.notes.insert(
                     Note(kind = o.getString("kind"), title = title, generated = o.getString("generated"), userText = o.textOrNull("userText"),
-                        dedupeKey = o.textOrNull("key"), createdAt = created, updatedAt = o.getLong("updated")),
+                        dedupeKey = o.textOrNull("key"), createdAt = created, updatedAt = o.getLong("updated"),
+                        pinned = o.optBoolean("pinned"), archived = o.optBoolean("archived"), trashedAt = o.longOrNull("trashed"),
+                        color = o.optInt("color"), source = o.optString("source", "IMPORTED").ifBlank { "IMPORTED" }),
                 ).also { newId ->
                     notesAdded++
+                    o.optJSONArray("labels")?.let { a -> (0 until a.length()).forEach { repo.notes.addLabel(NoteLabel(newId, a.getString(it))) } }
                     o.objects("items").forEach { i -> repo.notes.insertItem(NoteItem(noteId = newId, text = i.getString("text"), checked = i.getBoolean("checked"), position = i.getInt("position"))) }
                 }
                 noteIds[o.getLong("id")] = id
@@ -135,13 +157,15 @@ class Backup(private val repo: Repository) {
                 val id = if (here == null) {
                     titlesAdded++
                     repo.watch.insertTitle(
-                        MediaTitle(title = o.getString("title"), matchKey = key, kind = kind, status = o.getString("status"), rating = rating,
-                            notes = o.optString("notes"), completedAt = o.longOrNull("completed"), createdAt = o.getLong("created"), removed = o.optBoolean("removed")),
+                        MediaTitle(title = o.getString("title"), matchKey = key, kind = kind, status = WatchStatus.from(o.getString("status")).name, rating = rating,
+                            notes = o.optString("notes"), completedAt = o.longOrNull("completed"), createdAt = o.getLong("created"), removed = o.optBoolean("removed"),
+                            year = o.longOrNull("year")?.toInt(), genre = o.optString("genre"), sourceLink = o.optString("sourceLink"),
+                            startedAt = o.longOrNull("started"), source = o.optString("source", "IMPORTED"), userEdited = o.optBoolean("edited")),
                     )
                 } else {
-                    val untouched = here.status == "UNWATCHED"
+                    val untouched = WatchStatus.from(here.status) == WatchStatus.PLANNED
                     repo.watch.updateTitle(
-                        here.copy(status = if (untouched) o.getString("status") else here.status, rating = here.rating ?: rating,
+                        here.copy(status = if (untouched) WatchStatus.from(o.getString("status")).name else here.status, rating = here.rating ?: rating,
                             notes = here.notes.ifBlank { o.optString("notes") }, completedAt = here.completedAt ?: o.longOrNull("completed")),
                     )
                     here.id
@@ -160,6 +184,28 @@ class Backup(private val repo: Repository) {
                 val t = titleIds[o.getLong("title")]
                 if (l != null && t != null) repo.watch.addEntry(WatchlistEntry(l, t))
             }
+            val vocabIds = HashMap<Long, Long>()
+            root.objects("vocab").forEach { o ->
+                val key = o.getString("word").trim().lowercase()
+                val here = repo.vocab.byKey(key)
+                val id = if (here == null) repo.vocab.insert(
+                    Vocab(word = o.getString("word"), matchKey = key, meaning = o.getString("meaning"), explanation = o.optString("explanation"),
+                        example = o.optString("example"), context = o.optString("context"), synonyms = o.optString("synonyms"), antonyms = o.optString("antonyms"),
+                        pronunciation = o.optString("pronunciation"), partOfSpeech = o.optString("pos"), status = o.optString("status", "NOT_LEARNED"),
+                        notes = o.optString("notes"), source = o.optString("source", "IMPORTED"), userEdited = o.optBoolean("edited"),
+                        removed = o.optBoolean("removed"), createdAt = o.getLong("created"), updatedAt = o.getLong("updated")),
+                ) else here.id
+                vocabIds[o.getLong("id")] = id
+            }
+            root.objects("vocabSources").forEach { o ->
+                val v = vocabIds[o.getLong("vocab")]; val s = shotIds[o.getLong("shot")]
+                if (v != null && s != null) repo.vocab.attach(VocabScreenshot(v, s))
+            }
+            root.objects("savedLinks").forEach { o ->
+                repo.links.insertSaved(SavedLink(url = o.getString("url"), dedupeKey = o.getString("key"), title = o.optString("title"), description = o.optString("description"),
+                    domain = o.optString("domain"), category = o.optString("category"), source = o.optString("source", "IMPORTED"), createdAt = o.getLong("created")))
+            }
+            root.objects("corrections").forEach { o -> repo.misc.putCorrection(CorrectionRow(o.getString("key"), o.getString("category"), o.getLong("at"))) }
             root.objects("links").forEach { o ->
                 val s = shotIds[o.getLong("shot")] ?: return@forEach
                 repo.links.insert(Link(screenshotId = s, type = o.getString("type"), value = o.getString("value"), domain = o.textOrNull("domain"),
