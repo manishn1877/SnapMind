@@ -1,5 +1,29 @@
 package app.snapmind.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import app.snapmind.core.AutoNotePolicy
+import app.snapmind.data.OcrState
+import app.snapmind.processing.Library
+import app.snapmind.processing.MediaAccess
+import app.snapmind.processing.Work
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,17 +61,38 @@ private enum class SortOrder(val label: String) { NEWEST("Newest first"), OLDEST
 
 @Composable
 fun GalleryScreen(nav: NavHostController) {
+    val context = LocalContext.current
     val app = appContext()
-    val all by live(emptyList<Screenshot>()) { app.repository.shots.visible() }
+    val repo = app.repository
+    val prefs by live(app.settings.current) { app.settings.prefs }
+    val all by live(emptyList<Screenshot>()) { repo.shots.visible() }
+    var access by remember { mutableStateOf(Library.access(context)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        access = Library.access(context)
+        onPauseOrDispose { }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        access = Library.access(context)
+        Work.watch(context, androidx.work.ExistingWorkPolicy.REPLACE)
+        Work.scanNow(context)
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { importImages(context, it) }
+    val pending by live(0) { repo.shots.countByState(OcrState.PENDING) }
+    val failed by live(0) { repo.shots.countByState(OcrState.FAILED) }
+    var quickAdd by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("ALL") }
     var sort by rememberSaveable { mutableStateOf(SortOrder.NEWEST.name) }
     var sorting by remember { mutableStateOf(false) }
     var range by rememberSaveable { mutableStateOf("ANY") }
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
     val folders = remember(all) { all.map { it.relativePath.trimEnd('/').substringAfterLast('/') }.filter { it.isNotBlank() }.distinct().sorted() }
-    val textMatches by live(emptySet<Long>(), query) { kotlinx.coroutines.flow.flow { emit(if (query.trim().length < 2) emptySet() else app.repository.search(SearchQueryParser.parse(query.trim(), System.currentTimeMillis(), java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis)).screenshots.map { it.id }.toSet()) } }
-    val shown = remember(all, filter, sort, range, folder, query, textMatches) {
+    val textMatches by live(emptySet<Long>(), query) { kotlinx.coroutines.flow.flow { emit(if (query.trim().length < 2) emptySet() else repo.search(SearchQueryParser.parse(query.trim(), System.currentTimeMillis(), java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis)).screenshots.map { it.id }.toSet()) } }
+    val tuck = prefs.tuckWatchShots
+    val watchCount = remember(all) { all.count { AutoNotePolicy.isWatch(Category.from(it.category)) } }
+    val shown = remember(all, filter, sort, range, folder, query, textMatches, tuck) {
         val cutoff = when (range) {
             "DAY" -> System.currentTimeMillis() - 86_400_000L
             "WEEK" -> System.currentTimeMillis() - 7 * 86_400_000L
@@ -57,7 +102,8 @@ fun GalleryScreen(nav: NavHostController) {
         }
         val base = all.filter { (cutoff == 0L || it.dateAdded >= cutoff) && (folder == null || it.relativePath.trimEnd('/').substringAfterLast('/') == folder) && (query.trim().length < 2 || it.id in textMatches || it.displayName.contains(query.trim(), true)) }
         val filtered = when (filter) {
-            "ALL" -> base
+            "ALL" -> if (tuck) base.filter { !AutoNotePolicy.isWatch(Category.from(it.category)) } else base
+            "WATCH" -> base.filter { AutoNotePolicy.isWatch(Category.from(it.category)) }
             "FAVORITES" -> base.filter { it.favorite }
             else -> base.filter { it.category == filter }
         }
@@ -68,29 +114,70 @@ fun GalleryScreen(nav: NavHostController) {
             SortOrder.SIZE -> filtered.sortedByDescending { it.sizeBytes }
         }
     }
+    val dated = sort == SortOrder.NEWEST.name
     Page(
-        "Gallery",
+        "SnapMind",
         actions = {
-            IconButton(onClick = { nav.navigate("duplicates") }) { Icon(Icons.Filled.ContentCopy, "Find similar images") }
-            IconButton(onClick = { app.settings.update { it.copy(gridColumns = if (it.gridColumns >= 5) 2 else it.gridColumns + 1) } }) { Icon(Icons.Filled.GridView, "Change grid size") }
+            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Filled.Search, "Search text inside screenshots") }
             IconButton(onClick = { sorting = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort") }
-        },
-    ) { modifier ->
-        Column(modifier) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val present = Category.entries.filter { c -> all.any { it.category == c.name } }
-                (listOf("ALL" to "All", "FAVORITES" to "Favorites") + present.map { it.name to it.label }).forEach { (key, label) ->
-                    FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) })
+            IconButton(onClick = { app.settings.update { it.copy(gridColumns = if (it.gridColumns >= 5) 2 else it.gridColumns + 1) } }) { Icon(Icons.Filled.GridView, "Change grid size") }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                DropdownMenu(menu, { menu = false }) {
+                    listOf("collections" to "Collections", "links" to "Links", "reminders" to "Reminders", "duplicates" to "Similar images", "updates" to "Updates", "settings" to "Settings").forEach { (route, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; nav.navigate(route) })
+                    }
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ANY" to "Any date", "DAY" to "Today", "WEEK" to "7 days", "MONTH" to "30 days", "YEAR" to "This year").forEach { (k, n) -> FilterChip(range == k, { range = k }, { Text(n) }) }
-                folders.forEach { f -> FilterChip(folder == f, { folder = if (folder == f) null else f }, { Text("📁 $f") }) }
-            }
-            androidx.compose.material3.OutlinedTextField(query, { query = it }, label = { Text("Search text inside screenshots") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-            ShotGrid(shown, { nav.openShot(it, shown.map { s -> s.id }) }, Modifier.fillMaxSize())
-        }
+        },
+        floating = { ExtendedFloatingActionButton(onClick = { quickAdd = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") }) },
+    ) { modifier ->
+        ShotGrid(
+            shown, { nav.openShot(it, shown.map { s -> s.id }) }, modifier,
+            emptyMessage = if (all.isEmpty()) "Take a screenshot or tap Add to begin." else "Nothing matches these filters",
+            grouped = dated,
+            header = {
+                Column {
+                    if (access != MediaAccess.FULL) Card(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                if (access == MediaAccess.PARTIAL) "SnapMind can only see the photos you selected, so new screenshots will not appear by themselves."
+                                else "Allow photo access so SnapMind can find your screenshots. They stay on this device. You can also just import images.",
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { permission.launch(Library.permissionsToRequest()) }) { Text("Allow access") }
+                                OutlinedButton(onClick = { startSafely(context, android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }) { Text("Settings") }
+                            }
+                        }
+                    }
+                    if (pending > 0 || failed > 0) ListItem(
+                        headlineContent = { Text(if (pending > 0) "Reading text: $pending waiting" else "$failed screenshot(s) could not be read") },
+                        trailingContent = {
+                            if (pending > 0) Row {
+                                TextButton(onClick = { Work.readText(context) }) { Text("Run") }
+                                TextButton(onClick = { Work.cancelReading(context) }) { Text("Stop") }
+                            } else TextButton(onClick = { app.scope.launch { repo.shots.requeue(OcrState.FAILED); Work.readText(app) } }) { Text("Retry") }
+                        },
+                    )
+                    androidx.compose.animation.AnimatedVisibility(searching) {
+                        OutlinedTextField(query, { query = it }, label = { Text("Search text inside screenshots") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val present = Category.entries.filter { c -> !AutoNotePolicy.isWatch(c) && all.any { it.category == c.name } }
+                        val head = listOf("ALL" to "All", "FAVORITES" to "Favorites") + (if (tuck && watchCount > 0) listOf("WATCH" to "Watch ($watchCount)") else emptyList())
+                        (head + present.map { it.name to it.label }).forEach { (key, label) ->
+                            FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) })
+                        }
+                    }
+                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("ANY" to "Any date", "DAY" to "Today", "WEEK" to "7 days", "MONTH" to "30 days", "YEAR" to "This year").forEach { (k, n) -> FilterChip(range == k, { range = k }, { Text(n) }) }
+                        folders.forEach { f -> FilterChip(folder == f, { folder = if (folder == f) null else f }, { Text(f) }) }
+                    }
+                }
+            },
+        )
     }
+    if (quickAdd) QuickAddSheet(nav, extra = listOf("Import screenshots" to { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })) { quickAdd = false }
     if (sorting) Choose("Sort by", SortOrder.entries.map { s -> s.label to { sort = s.name } }, { sorting = false })
 }
 

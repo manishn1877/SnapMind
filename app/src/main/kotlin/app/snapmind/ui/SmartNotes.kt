@@ -3,6 +3,7 @@ package app.snapmind.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,8 +66,6 @@ import app.snapmind.data.Note
 import app.snapmind.data.NoteItem
 import app.snapmind.data.NoteLabel
 import app.snapmind.data.Screenshot
-import app.snapmind.data.Suggestion
-import app.snapmind.data.SuggestionType
 import kotlinx.coroutines.launch
 
 private val Note.content get() = NoteContent(generated, userText)
@@ -83,7 +82,6 @@ fun NotesScreen(nav: NavHostController) {
     val trashed by live(emptyList<Note>()) { repo.notes.observeTrashed() }
     val labels by live(emptyList<NoteLabel>()) { repo.notes.observeLabels() }
     val allItems by live(emptyList<NoteItem>()) { repo.notes.observeAllItems() }
-    val suggestions by live(emptyList<Suggestion>()) { repo.misc.suggestions() }
     var query by rememberSaveable { mutableStateOf("") }
     var shelf by rememberSaveable { mutableStateOf(Shelf.NOTES) }
     var label by rememberSaveable { mutableStateOf<String?>(null) }
@@ -117,7 +115,6 @@ fun NotesScreen(nav: NavHostController) {
         }.let { sorted -> if (shelf == Shelf.NOTES) sorted.sortedByDescending { it.pinned } else sorted }
     }
     val allLabels = labels.map { it.label }.distinct().sorted()
-    val proposed = suggestions.filter { it.type == SuggestionType.NOTE }
     val selecting = selected.isNotEmpty()
 
     fun trashWithUndo(ids: List<Long>) {
@@ -191,10 +188,6 @@ fun NotesScreen(nav: NavHostController) {
             if (notes == null) {
                 items(6) { Skeleton(height = 110.dp) }
             } else {
-                if (shelf == Shelf.NOTES && proposed.isNotEmpty() && q.isEmpty()) {
-                    item(span = StaggeredGridItemSpan.FullLine) { Text("Waiting for your approval (${proposed.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
-                    items(proposed, key = { "s${it.id}" }, span = { StaggeredGridItemSpan.FullLine }) { SuggestionCard(it) { nav.openShot(it.screenshotId, listOf(it.screenshotId)) } }
-                }
                 if (shown.isEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
                     Empty(
                         when {
@@ -206,10 +199,12 @@ fun NotesScreen(nav: NavHostController) {
                     )
                 }
                 items(shown, key = { it.id }) { n ->
+                    val place = if (prefs.reduceAnimations) Modifier else Modifier.animateItem()
                     NoteCard(
                         n, itemsByNote[n.id].orEmpty(), labelsByNote[n.id].orEmpty(), n.id in selected,
                         onClick = { if (selecting) selected = if (n.id in selected) selected - n.id else selected + n.id else nav.navigate("note/${n.id}") },
                         onLongClick = { selected = selected + n.id },
+                        modifier = place,
                     )
                 }
             }
@@ -227,14 +222,16 @@ fun NotesScreen(nav: NavHostController) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteCard(n: Note, items: List<NoteItem>, labels: List<String>, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun NoteCard(n: Note, items: List<NoteItem>, labels: List<String>, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val tint = NoteColors.tint(n.color)
     val container = if (selected) MaterialTheme.colorScheme.primaryContainer else tint?.compositeOver(MaterialTheme.colorScheme.surface) ?: MaterialTheme.colorScheme.surfaceVariant
     Card(
-        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        modifier = modifier.fillMaxWidth().animateContentSize().combinedClickable(onClick = onClick, onLongClick = onLongClick),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (n.pinned) 3.dp else 0.dp),
         colors = CardDefaults.cardColors(containerColor = container),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(NoteKind.from(n.kind).label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (n.pinned) Icon(Icons.Filled.PushPin, "Pinned", Modifier.padding(0.dp), tint = MaterialTheme.colorScheme.primary)

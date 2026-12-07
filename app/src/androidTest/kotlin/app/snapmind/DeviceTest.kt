@@ -107,7 +107,7 @@ class PipelineTest {
             withTimeout(60_000) { while (repo.shots.get(shot.id)!!.ocrState == OcrState.PENDING) delay(250) }
             assertEquals(OcrState.DONE, repo.shots.get(shot.id)!!.ocrState)
             assertTrue(repo.shots.ocr(shot.id)!!.text.contains("Death Note"))
-            val proposed = repo.misc.suggestions().first().filter { it.screenshotId == shot.id }.map { it.label }
+            val proposed = repo.watch.all().map { it.title }
             assertTrue(proposed.toString(), proposed.containsAll(listOf("Death Note", "Demon Slayer")))
         } finally {
             context.contentResolver.delete(uri, null, null)

@@ -5,15 +5,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class NoteMode(val label: String, val explanation: String) {
-    AUTOMATIC("Automatic", "Notes and watchlist entries are created as screenshots arrive. Uncertain matches still ask."),
-    SUGGESTION("Suggestion", "SnapMind proposes notes and entries; nothing is added until you approve."),
+    AUTOMATIC("Automatic", "Anime, movies, shows and words are added as screenshots arrive, and notes only for screenshots clearly about one thing. Anything unclear is left alone."),
+    /** Retired in 0.3.0; stored values are read as AUTOMATIC. */
+    SUGGESTION("Suggestion", "Retired"),
     MANUAL("Manual", "Screenshots are indexed for search only. Notes are made when you ask."),
 }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 data class Prefs(
-    val noteMode: NoteMode = NoteMode.SUGGESTION,
+    val noteMode: NoteMode = NoteMode.AUTOMATIC,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val gridColumns: Int = 3,
@@ -32,6 +33,9 @@ data class Prefs(
     val lastUpdateCheck: Long = 0,
     val notifiedVersion: String = "",
     val notesSort: String = "UPDATED",
+    /** Keep screenshots that became watchlist entries out of the main gallery stream (they stay in the Watch album). */
+    val tuckWatchShots: Boolean = true,
+    val tidiedV3: Boolean = false,
 )
 
 class Settings(context: Context) {
@@ -41,7 +45,7 @@ class Settings(context: Context) {
     val current: Prefs get() = state.value
 
     private fun read() = Prefs(
-        noteMode = NoteMode.entries.firstOrNull { it.name == store.getString("noteMode", null) } ?: NoteMode.SUGGESTION,
+        noteMode = NoteMode.entries.firstOrNull { it.name == store.getString("noteMode", null) }?.takeIf { it != NoteMode.SUGGESTION } ?: NoteMode.AUTOMATIC,
         theme = ThemeMode.entries.firstOrNull { it.name == store.getString("theme", null) } ?: ThemeMode.SYSTEM,
         dynamicColor = store.getBoolean("dynamicColor", true),
         gridColumns = store.getInt("gridColumns", 3).coerceIn(2, 6),
@@ -58,6 +62,8 @@ class Settings(context: Context) {
         lastUpdateCheck = store.getLong("lastUpdateCheck", 0),
         notifiedVersion = store.getString("notifiedVersion", "") ?: "",
         notesSort = store.getString("notesSort", "UPDATED") ?: "UPDATED",
+        tuckWatchShots = store.getBoolean("tuckWatchShots", true),
+        tidiedV3 = store.getBoolean("tidiedV3", false),
     )
 
     @Synchronized
@@ -74,7 +80,7 @@ class Settings(context: Context) {
             .putInt("accent", p.accent).putBoolean("compact", p.compact).putBoolean("reduceAnimations", p.reduceAnimations)
             .putFloat("confidence", p.confidenceThreshold).putBoolean("detectVocabulary", p.detectVocabulary)
             .putBoolean("autoUpdateCheck", p.autoUpdateCheck).putBoolean("includePrerelease", p.includePrerelease)
-            .putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort)
+            .putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3)
             .apply()
         state.value = p
     }

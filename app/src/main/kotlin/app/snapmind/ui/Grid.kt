@@ -10,6 +10,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import app.snapmind.core.DateLabels
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -78,25 +82,44 @@ fun ShotGrid(
     modifier: Modifier = Modifier,
     emptyMessage: String = "No screenshots yet",
     removeFromCollection: Long? = null,
+    /** Show Today / Yesterday / month headings. Only meaningful when [shots] is sorted by date. */
+    grouped: Boolean = false,
+    header: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val app = context.app
     val prefs by live(app.settings.current) { app.settings.prefs }
+    val motion = !prefs.reduceAnimations
     var selected by remember { mutableStateOf(emptySet<Long>()) }
     val chosen = shots.filter { it.id in selected }
     BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
+    val sections = remember(shots, grouped) {
+        if (!grouped) listOf("" to shots)
+        else {
+            val now = System.currentTimeMillis()
+            shots.groupBy { DateLabels.of(it.dateAdded, now) }.toList()
+        }
+    }
+    val min = when (prefs.gridColumns) { 2 -> 160; 3 -> 110; 4 -> 84; else -> 68 }
     Column(modifier) {
-        if (chosen.isNotEmpty()) SelectionBar(chosen, removeFromCollection) { selected = emptySet() }
+        androidx.compose.animation.AnimatedVisibility(chosen.isNotEmpty()) { SelectionBar(chosen, removeFromCollection) { selected = emptySet() } }
+        header?.invoke()
         if (shots.isEmpty()) Empty(emptyMessage)
         else LazyVerticalGrid(
-            columns = GridCells.Fixed(prefs.gridColumns),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            columns = GridCells.Adaptive(min.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 96.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(shots, key = { it.id }) { shot ->
-                Box(
-                    Modifier.aspectRatio(0.7f).combinedClickable(
+            sections.forEach { (label, list) ->
+                if (label.isNotEmpty()) item(key = "h$label", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 4.dp))
+                }
+                items(list, key = { it.id }) { shot ->
+                    val place = if (motion) Modifier.animateItem() else Modifier
+                    ShotTile(
+                        shot, shot.id in selected, motion,
                         onClick = {
                             when {
                                 selected.isEmpty() -> onOpen(shot.id)
@@ -105,15 +128,26 @@ fun ShotGrid(
                             }
                         },
                         onLongClick = { selected = selected + shot.id },
-                        onLongClickLabel = "Select",
-                    ),
-                ) {
-                    Thumbnail(shot, Modifier.fillMaxSize())
-                    if (shot.favorite) Icon(Icons.Filled.Favorite, "Favorite", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
-                    if (shot.id in selected) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))) {
-                        Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.padding(6.dp))
-                    }
+                        modifier = place,
+                    )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShotTile(shot: Screenshot, selected: Boolean, motion: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (selected) 0.9f else 1f, androidx.compose.animation.core.tween(if (motion) 150 else 0), label = "tile")
+    Box(
+        modifier.aspectRatio(0.7f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select"),
+    ) {
+        Thumbnail(shot, Modifier.fillMaxSize())
+        if (shot.favorite) Icon(Icons.Filled.Favorite, "Favorite", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        androidx.compose.animation.AnimatedVisibility(selected, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))) {
+                Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.padding(6.dp))
             }
         }
     }
@@ -219,7 +253,6 @@ private fun SelectionBar(chosen: List<Screenshot>, collectionId: Long?, clear: (
             },
         )
         if (collectionId != null) options += "Remove from this collection" to { app.scope.launch { repo.organize.removeMembers(collectionId, ids) }; clear() }
-        options += "Remove from SnapMind (keeps files)" to { app.scope.launch { repo.shots.hide(ids) }; clear() }
         options += "Delete original files…" to { deleting = true }
         Choose("${chosen.size} selected", options, { more = false })
     }

@@ -14,12 +14,11 @@ adb shell screencap -p /sdcard/Pictures/Screenshot_smoke.png
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshot_smoke.png >/dev/null
 sleep 20
 adb shell pidof app.snapmind
-# In the default Suggestion mode, reading that file must produce a proposal on the home screen. This
-# checks detection and text recognition in the minified build.
+# The new file must be found, indexed and shown on the Gallery start screen (it is grouped under "Today").
 adb shell am start -W -n app.snapmind/.ui.MainActivity
 sleep 10
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null
-adb shell cat /sdcard/ui.xml | grep -q "Waiting for your approval" || { echo "No proposal appeared"; adb shell cat /sdcard/ui.xml; adb logcat -d | grep -i -E "snapmind|mlkit" | tail -60; exit 1; }
+adb shell cat /sdcard/ui.xml | grep -q "Screenshot_smoke.png" || { echo "Screenshot did not appear in the gallery"; adb shell cat /sdcard/ui.xml; adb logcat -d | grep -i -E "snapmind|mlkit" | tail -60; exit 1; }
 adb exec-out screencap -p > smoke.png
 if adb logcat -d | grep -E "FATAL EXCEPTION" -A 20 | grep -q "app.snapmind"; then
   adb logcat -d | grep -E "FATAL EXCEPTION" -A 40

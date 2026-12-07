@@ -33,7 +33,10 @@ class SnapMindApp : Application() {
         Notifications.createChannels(this)
         scope.launch { Work.ensureScheduled(this@SnapMindApp) }
         UpdateWorker.apply(this, settings.current.autoUpdateCheck)
-        scope.launch { repository.purgeOldTrash() }
+        scope.launch {
+            repository.purgeOldTrash()
+            if (!settings.current.tidiedV3) { repository.tidyAutoNotes(); settings.update { it.copy(tidiedV3 = true) } }
+        }
     }
 }
 
