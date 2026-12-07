@@ -74,12 +74,14 @@ class RepositoryTest {
     @Test fun userTextAndTicksSurviveReprocessing() = runBlocking {
         val id = shot(1)
         val text = "Packing list for the weekend\n- tent\n- torch"
-        read(id, text)
+        read(id, text, NoteMode.MANUAL)
+        repo.generateNow(id)
         val note = repo.notes.all().single()
         repo.editNote(note.id, note.title, "my own words")
         val item = repo.notes.items(note.id).first()
         repo.notes.updateItem(item.copy(checked = true))
-        read(id, "$text\n- stove")
+        read(id, "$text\n- stove", NoteMode.MANUAL)
+        repo.generateNow(id)
         val after = repo.notes.all().single()
         assertEquals("my own words", after.userText)
         assertTrue(after.generated.contains("stove"))
