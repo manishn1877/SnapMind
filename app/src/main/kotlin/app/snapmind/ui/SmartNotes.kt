@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
