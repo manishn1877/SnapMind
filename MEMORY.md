@@ -49,3 +49,7 @@ WorkManager 2.10.0, compile/target 35, min 26.
 * Home and review queue removed. Gallery is start destination "gallery"; ShotGrid has `grouped` (DateLabels). AutoNotePolicy (core) decides which categories may make notes. Default note mode AUTOMATIC, SUGGESTION retired. Watch screenshots tucked via `tuckWatchShots`.
 * Suggestion entity/table remain in the schema (no migration) but nothing writes them; `clearSuggestions()` is used on tidy-up.
 * CI: device job needs apk job. Work on a branch + PR, merge when green.
+
+## 0.3.1 (8 Dec 2026)
+* AutoNotePolicy is now a block-list (chats, payments, social, games, vocabulary, watch) with min confidence 0.3; NoteGenerator emits a short gist instead of all recognised text.
+* `Repository.fillNotes()` backfills notes once (pref filledV031) and from Settings. TextSelect.kt: tap-to-select OCR lines over the image (uses stored boxes).

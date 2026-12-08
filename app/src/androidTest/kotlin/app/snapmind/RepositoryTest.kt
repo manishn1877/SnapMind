@@ -55,6 +55,25 @@ class RepositoryTest {
         assertEquals(5, repo.watch.attachments().count { it.titleId == note.id })
     }
 
+    @Test fun clearScreenshotMakesShortNoteAndChatDoesNot() = runBlocking {
+        val article = "Best pasta recipes in Rome\nCarbonara uses guanciale and pecorino\nAmatriciana needs tomatoes and chilli\nCacio e pepe is just cheese and pepper"
+        read(shot(1), article)
+        val notes = repo.notes.all()
+        assertEquals(1, notes.size)
+        assertTrue(notes.single().generated.length < 400)
+        read(shot(2), "WhatsApp\ntyping...\nType a message\nlast seen today\nok see you at 5 then")
+        assertEquals(1, repo.notes.all().size)
+    }
+
+    @Test fun fillNotesBackfillsOldScreenshots() = runBlocking {
+        val id = shot(1)
+        read(id, "Best pasta recipes in Rome\nCarbonara uses guanciale and pecorino\nAmatriciana needs tomatoes and chilli", NoteMode.MANUAL)
+        assertTrue(repo.notes.all().isEmpty())
+        assertEquals(1, repo.fillNotes())
+        assertEquals(0, repo.fillNotes())
+        assertEquals(1, repo.notes.all().size)
+    }
+
     @Test fun manualModeOnlyIndexes() = runBlocking {
         val id = shot(1)
         read(id, anime, NoteMode.MANUAL)

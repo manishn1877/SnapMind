@@ -76,12 +76,22 @@ class Core2Test {
         assertEquals(Category.TV, Categorizer.classify("", watch = WatchDetection(MediaKind.TV, listOf(DetectedTitle("A", MediaKind.TV, Confidence.HIGH), DetectedTitle("B", MediaKind.TV, Confidence.HIGH)), null)).category)
     }
 
-    @Test fun autoNotesOnlyForDominantSubjects() {
-        assertTrue(AutoNotePolicy.allows(Category.SHOPPING, 0.8))
-        assertFalse(AutoNotePolicy.allows(Category.SHOPPING, 0.4))
-        for (c in listOf(Category.CHATS, Category.PAYMENTS, Category.SOCIAL, Category.OTHER, Category.DOCUMENTS, Category.WEBSITES, Category.FOOD, Category.IDEAS))
+    @Test fun autoNotesSkipPrivateAndNoisyCategories() {
+        for (c in listOf(Category.SHOPPING, Category.OTHER, Category.DOCUMENTS, Category.WEBSITES, Category.FOOD, Category.IDEAS, Category.EDUCATION, Category.TRAVEL, Category.PROGRAMMING))
+            assertTrue(c.name, AutoNotePolicy.allows(c, 0.5))
+        for (c in listOf(Category.CHATS, Category.PAYMENTS, Category.SOCIAL, Category.GAMES, Category.ANIME, Category.MOVIES, Category.TV))
             assertFalse(c.name, AutoNotePolicy.allows(c, 0.95))
+        assertTrue(AutoNotePolicy.allows(Category.OTHER, 0.0))
+        assertFalse(AutoNotePolicy.allows(Category.SHOPPING, 0.1))
         assertTrue(AutoNotePolicy.isWatch(Category.ANIME)); assertFalse(AutoNotePolicy.isWatch(Category.SHOPPING))
+    }
+
+    @Test fun generatedNotesAreShortGists() {
+        val text = (listOf("Best pasta in Rome") + (1..30).map { "Line number $it of a long article body" }).joinToString("\n")
+        val note = NoteGenerator.generate(text, Category.OTHER)!!
+        assertEquals("Best pasta in Rome", note.title)
+        assertTrue(note.body.lines().size <= 8)
+        assertFalse(note.body.contains("Line number 9"))
     }
 
     @Test fun dateLabels() {

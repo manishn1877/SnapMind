@@ -36,6 +36,7 @@ data class Prefs(
     /** Keep screenshots that became watchlist entries out of the main gallery stream (they stay in the Watch album). */
     val tuckWatchShots: Boolean = true,
     val tidiedV3: Boolean = false,
+    val filledV031: Boolean = false,
 )
 
 class Settings(context: Context) {
@@ -64,6 +65,7 @@ class Settings(context: Context) {
         notesSort = store.getString("notesSort", "UPDATED") ?: "UPDATED",
         tuckWatchShots = store.getBoolean("tuckWatchShots", true),
         tidiedV3 = store.getBoolean("tidiedV3", false),
+        filledV031 = store.getBoolean("filledV031", false),
     )
 
     @Synchronized
@@ -80,7 +82,7 @@ class Settings(context: Context) {
             .putInt("accent", p.accent).putBoolean("compact", p.compact).putBoolean("reduceAnimations", p.reduceAnimations)
             .putFloat("confidence", p.confidenceThreshold).putBoolean("detectVocabulary", p.detectVocabulary)
             .putBoolean("autoUpdateCheck", p.autoUpdateCheck).putBoolean("includePrerelease", p.includePrerelease)
-            .putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3)
+            .putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3).putBoolean("filledV031", p.filledV031)
             .apply()
         state.value = p
     }

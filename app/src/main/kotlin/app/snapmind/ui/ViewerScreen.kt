@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -124,6 +125,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
     val shot = list[pager.currentPage.coerceIn(0, list.lastIndex)]
     var details by remember { mutableStateOf(false) }
     var noting by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
     LaunchedEffect(shot.id) { repo.shots.viewed(shot.id, System.currentTimeMillis()) }
 
     Page(
@@ -133,6 +135,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
             IconButton(onClick = { app.scope.launch { repo.shots.setFavorite(listOf(shot.id), !shot.favorite) } }) {
                 Icon(if (shot.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite")
             }
+            IconButton(onClick = { selecting = true }) { Icon(Icons.Filled.TextFields, "Select text") }
             IconButton(onClick = { nav.navigate("editor/${shot.id}") }) { Icon(Icons.Filled.Edit, "Edit") }
             IconButton(enabled = !noting, onClick = {
                 noting = true
@@ -146,6 +149,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
             list.getOrNull(page)?.let { ZoomableImage(it) }
         }
     }
+    if (selecting) androidx.compose.ui.window.Dialog(onDismissRequest = { selecting = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { TextSelectLayer(shot) { selecting = false } }
     if (details) ModalBottomSheet(onDismissRequest = { details = false }) { Details(nav, shot) { details = false } }
 }
 
