@@ -81,7 +81,8 @@ class Core2Test {
             assertTrue(c.name, AutoNotePolicy.allows(c, 0.5))
         for (c in listOf(Category.CHATS, Category.PAYMENTS, Category.SOCIAL, Category.GAMES, Category.ANIME, Category.MOVIES, Category.TV))
             assertFalse(c.name, AutoNotePolicy.allows(c, 0.95))
-        assertFalse(AutoNotePolicy.allows(Category.OTHER, 0.1))
+        assertTrue(AutoNotePolicy.allows(Category.OTHER, 0.0))
+        assertFalse(AutoNotePolicy.allows(Category.SHOPPING, 0.1))
         assertTrue(AutoNotePolicy.isWatch(Category.ANIME)); assertFalse(AutoNotePolicy.isWatch(Category.SHOPPING))
     }
 

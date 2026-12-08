@@ -70,9 +70,9 @@ object AutoNotePolicy {
     /** These never become automatic notes: private chats, money, social feeds and games. The text stays searchable instead. */
     private val blocked = setOf(Category.CHATS, Category.PAYMENTS, Category.SOCIAL, Category.GAMES, Category.VOCABULARY,
         Category.ANIME, Category.MOVIES, Category.TV)
-    const val MIN_CONFIDENCE = 0.3
+    const val MIN_CONFIDENCE = 0.3 // for a detected category; plain text with no category at all (OTHER) has confidence 0 by design
 
-    fun allows(category: Category, confidence: Double): Boolean = category !in blocked && confidence >= MIN_CONFIDENCE
+    fun allows(category: Category, confidence: Double): Boolean = category !in blocked && (category == Category.OTHER || confidence >= MIN_CONFIDENCE)
 
     /** Watch categories are handled by the watchlist; their screenshots are tucked into the Watch album. */
     fun isWatch(category: Category) = category == Category.ANIME || category == Category.MOVIES || category == Category.TV
