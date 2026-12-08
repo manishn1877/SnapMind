@@ -372,13 +372,34 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
 
     /**
      * One-time clean-up for notes made by older versions: automatic notes you never touched that are about
-     * chats, payments or general text go to the trash (restorable for 30 days). Returns how many moved.
+     * chats or payments go to the trash (restorable for 30 days). Returns how many moved.
      */
     suspend fun tidyAutoNotes(): Int = db.withTransaction {
         val junk = notes.all().filter { it.source == DataSource.OCR.name && it.userText == null && it.trashedAt == null &&
-            it.kind in setOf(NoteKind.GENERAL.name, NoteKind.CONVERSATION.name, NoteKind.PAYMENT.name) }
+            it.kind in setOf(NoteKind.CONVERSATION.name, NoteKind.PAYMENT.name) }
         junk.forEach { notes.update(it.copy(trashedAt = clock(), pinned = false)) }
         misc.clearSuggestions()
         junk.size
+    }
+
+    /**
+     * Makes short notes for screenshots that already have recognised text but no note yet, using the same
+     * rules as new screenshots. Chats, payments, social posts, games, vocabulary and watch screenshots are skipped.
+     * Returns how many notes were made.
+     */
+    suspend fun fillNotes(): Int {
+        val attached = notes.attachments().map { it.screenshotId }.toHashSet()
+        var made = 0
+        for (shot in shots.all()) {
+            if (shot.hidden || shot.missing || shot.id in attached) continue
+            val text = shots.ocr(shot.id)?.text ?: continue
+            val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
+            if (analysis.watch != null || VocabDetector.detect(text).isNotEmpty()) continue
+            val category = if (shot.categoryManual) Category.from(shot.category) else analysis.category
+            val draft = analysis.note?.takeIf { AutoNotePolicy.allows(category, 1.0) } ?: continue
+            saveDraft(shot.id, draft)
+            made++
+        }
+        return made
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 (8 December 2026)
+* Smart Notes fill themselves again: any screenshot with a clear subject gets a short note (a title plus a few key lines). Chats, payments, social posts, games, vocabulary and watch screenshots are still skipped. Notes made automatically are a gist, not all the recognised text.
+* Existing screenshots get their missing notes once after updating; Settings has "Fill notes from my screenshots" to do it again.
+* New "Select text" button in the screenshot viewer: the recognised lines are highlighted on the image. Tap the ones you want, then copy, share, edit and copy, make a note, or save as a vocabulary word.
+* "Tidy up" no longer touches general notes.
+
 ## 0.3.0 (6 December 2026)
 * Home page removed: the Gallery is the start screen, grouped by Today / Yesterday / month, with rounded animated tiles; Collections, Links, Reminders, Similar images, Updates and Settings are in its menu.
 * Review queue and "waiting for approval" lists removed. SnapMind no longer asks you to approve anything.

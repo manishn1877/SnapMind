@@ -67,10 +67,12 @@ object ConfidenceModel {
  * times and general text never do: the text stays searchable in the gallery instead.
  */
 object AutoNotePolicy {
-    private val allowed = setOf(Category.SHOPPING, Category.PROGRAMMING, Category.TRAVEL, Category.EDUCATION)
-    const val MIN_CONFIDENCE = 0.6
+    /** These never become automatic notes: private chats, money, social feeds and games. The text stays searchable instead. */
+    private val blocked = setOf(Category.CHATS, Category.PAYMENTS, Category.SOCIAL, Category.GAMES, Category.VOCABULARY,
+        Category.ANIME, Category.MOVIES, Category.TV)
+    const val MIN_CONFIDENCE = 0.3
 
-    fun allows(category: Category, confidence: Double): Boolean = category in allowed && confidence >= MIN_CONFIDENCE
+    fun allows(category: Category, confidence: Double): Boolean = category !in blocked && confidence >= MIN_CONFIDENCE
 
     /** Watch categories are handled by the watchlist; their screenshots are tucked into the Watch album. */
     fun isWatch(category: Category) = category == Category.ANIME || category == Category.MOVIES || category == Category.TV

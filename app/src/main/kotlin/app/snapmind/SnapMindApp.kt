@@ -6,6 +6,7 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import app.snapmind.data.AppDatabase
+import app.snapmind.data.NoteMode
 import app.snapmind.data.Repository
 import app.snapmind.data.Settings
 import app.snapmind.processing.Notifications
@@ -35,6 +36,7 @@ class SnapMindApp : Application() {
         UpdateWorker.apply(this, settings.current.autoUpdateCheck)
         scope.launch {
             repository.purgeOldTrash()
+            if (!settings.current.filledV031 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillNotes(); settings.update { it.copy(filledV031 = true) } }
             if (!settings.current.tidiedV3) { repository.tidyAutoNotes(); settings.update { it.copy(tidiedV3 = true) } }
         }
     }
