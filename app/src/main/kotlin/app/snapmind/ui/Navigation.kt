@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
@@ -38,9 +39,10 @@ fun NavHostController.openShot(id: Long, among: List<Long>) {
 
 private val tabs = listOf(
     Triple("gallery", "Gallery", Icons.Filled.PhotoLibrary),
+    Triple("watchlist", "Discoveries", Icons.Filled.Checklist),
     Triple("notes", "Notes", Icons.Filled.Description),
-    Triple("watchlist", "Watch", Icons.Filled.Checklist),
     Triple("search", "Search", Icons.Filled.Search),
+    Triple("more", "More", Icons.Filled.MoreHoriz),
 )
 
 @Composable
@@ -48,6 +50,9 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val app = appContext()
+    val reduce = live(app.settings.current) { app.settings.prefs }.value.reduceAnimations
+    val inboxCount = live(emptyList<app.snapmind.data.Suggestion>()) { app.repository.discoveries() }.value.count { it.type == "TITLE" }
     LaunchedEffect(request?.serial) {
         if (request != null) {
             ViewerSession.ids = emptyList()
@@ -63,7 +68,10 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
                     NavigationBarItem(
                         selected = route == name,
                         onClick = { nav.navigate(name) { popUpTo("gallery") { saveState = true }; launchSingleTop = true; restoreState = true } },
-                        icon = { Icon(icon, contentDescription = null) },
+                        icon = {
+                            if (name == "watchlist" && inboxCount > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(inboxCount.toString()) } }) { Icon(icon, contentDescription = null) }
+                            else Icon(icon, contentDescription = null)
+                        },
                         label = { Text(label, maxLines = 1) },
                     )
                 }
@@ -71,11 +79,18 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
         },
     ) { padding ->
         val long = listOf(navArgument("id") { type = NavType.LongType })
-        NavHost(nav, startDestination = "gallery", modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+        NavHost(
+            nav, startDestination = "gallery", modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+            enterTransition = { if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it / 24 } },
+            exitTransition = { if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) },
+            popEnterTransition = { if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) },
+            popExitTransition = { if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { it / 24 } },
+        ) {
             composable("gallery") { GalleryScreen(nav) }
             composable("notes") { NotesScreen(nav) }
             composable("watchlist") { WatchlistScreen(nav) }
             composable("search") { SearchScreen(nav) }
+            composable("more") { MoreScreen(nav) }
             composable("collections") { CollectionsScreen(nav) }
             composable("collection/{id}", long) { CollectionScreen(nav, it.arguments!!.getLong("id")) }
             composable("links") { LinksScreen(nav) }

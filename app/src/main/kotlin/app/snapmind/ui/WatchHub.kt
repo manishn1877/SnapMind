@@ -51,6 +51,7 @@ import app.snapmind.data.MediaTitle
 import kotlinx.coroutines.launch
 
 private enum class WatchTab(val label: String, val kinds: Set<MediaKind>) {
+    INBOX("Inbox", emptySet()),
     ANIME("Anime", setOf(MediaKind.ANIME)),
     MOVIES("Movies", setOf(MediaKind.MOVIE, MediaKind.DOCUMENTARY)),
     TV("TV Shows", setOf(MediaKind.TV, MediaKind.WEB_SERIES)),
@@ -65,11 +66,13 @@ fun WatchlistScreen(nav: NavHostController) {
     val repo = app.repository
     val titles by live<List<MediaTitle>?>(null) { repo.watch.observeAll() }
     var tabIndex by rememberSaveable { mutableStateOf(0) }
-    val tabs = WatchTab.entries.filter { it != WatchTab.OTHER || titles.orEmpty().any { t -> MediaKind.from(t.kind) in WatchTab.OTHER.kinds } }
+    val inbox by live(emptyList<app.snapmind.data.Suggestion>()) { repo.discoveries() }
+    val pending = inbox.filter { it.type == "TITLE" }
+    val tabs = WatchTab.entries.filter { (it != WatchTab.INBOX || pending.isNotEmpty()) && (it != WatchTab.OTHER || titles.orEmpty().any { t -> MediaKind.from(t.kind) in WatchTab.OTHER.kinds }) }
     val tab = tabs[tabIndex.coerceIn(0, tabs.lastIndex)]
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Watch") })
+            TopAppBar(title = { Text("Discoveries") })
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -81,9 +84,13 @@ fun WatchlistScreen(nav: NavHostController) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             ScrollableTabRow(tabs.indexOf(tab), edgePadding = 8.dp) {
-                tabs.forEachIndexed { i, t -> Tab(tab == t, { tabIndex = i }, text = { Text(t.label) }) }
+                tabs.forEachIndexed { i, t -> Tab(tab == t, { tabIndex = i }, text = { Text(if (t == WatchTab.INBOX) "Inbox (${pending.size})" else t.label) }) }
             }
-            if (tab == WatchTab.VOCAB) VocabularyTab(nav) else TitlesTab(nav, tab, titles)
+            when (tab) {
+                WatchTab.INBOX -> DiscoveryInbox(nav, pending)
+                WatchTab.VOCAB -> VocabularyTab(nav)
+                else -> TitlesTab(nav, tab, titles)
+            }
         }
     }
 }

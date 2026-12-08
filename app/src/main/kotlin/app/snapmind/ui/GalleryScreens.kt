@@ -80,7 +80,6 @@ fun GalleryScreen(nav: NavHostController) {
     val pending by live(0) { repo.shots.countByState(OcrState.PENDING) }
     val failed by live(0) { repo.shots.countByState(OcrState.FAILED) }
     var quickAdd by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("ALL") }
     var sort by rememberSaveable { mutableStateOf(SortOrder.NEWEST.name) }
     var sorting by remember { mutableStateOf(false) }
@@ -121,14 +120,6 @@ fun GalleryScreen(nav: NavHostController) {
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) { Icon(Icons.Filled.Search, "Search text inside screenshots") }
             IconButton(onClick = { sorting = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort") }
             IconButton(onClick = { app.settings.update { it.copy(gridColumns = if (it.gridColumns >= 5) 2 else it.gridColumns + 1) } }) { Icon(Icons.Filled.GridView, "Change grid size") }
-            Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
-                DropdownMenu(menu, { menu = false }) {
-                    listOf("collections" to "Collections", "links" to "Links", "reminders" to "Reminders", "duplicates" to "Similar images", "updates" to "Updates", "settings" to "Settings").forEach { (route, label) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = { menu = false; nav.navigate(route) })
-                    }
-                }
-            }
         },
         floating = { ExtendedFloatingActionButton(onClick = { quickAdd = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") }) },
     ) { modifier ->

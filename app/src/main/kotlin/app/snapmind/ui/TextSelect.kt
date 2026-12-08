@@ -7,6 +7,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.Alignment
+import app.snapmind.data.DiscoveryChoice
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +68,7 @@ import kotlin.math.roundToInt
  * then copy, share, turn it into a note or save it as a vocabulary word.
  */
 @Composable
-fun TextSelectLayer(shot: Screenshot, onClose: () -> Unit) {
+fun TextSelectLayer(nav: androidx.navigation.NavHostController, shot: Screenshot, onClose: () -> Unit) {
     val context = LocalContext.current
     val app = appContext()
     val repo = app.repository
@@ -70,7 +88,7 @@ fun TextSelectLayer(shot: Screenshot, onClose: () -> Unit) {
                 picked.isEmpty() -> "Tap the highlighted lines you want."
                 else -> "${picked.size} line(s) selected"
             },
-            color = Color.White, modifier = Modifier.padding(12.dp),
+            color = Color.White, modifier = Modifier.statusBarsPadding().padding(12.dp),
         )
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val boxW = constraints.maxWidth.toFloat()
@@ -102,18 +120,31 @@ fun TextSelectLayer(shot: Screenshot, onClose: () -> Unit) {
                 ) {}
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = { picked = lines.indices.toSet() }, label = { Text("Select all") })
-            AssistChip(onClick = { picked = emptySet() }, label = { Text("Clear") })
-            AssistChip(enabled = text.isNotEmpty(), onClick = { copyText(context, text); toast(app, "Copied") }, label = { Text("Copy") })
-            AssistChip(enabled = text.isNotEmpty(), onClick = {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-                startSafely(context, Intent.createChooser(send, "Share text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }, label = { Text("Share") })
-            AssistChip(enabled = text.isNotEmpty(), onClick = { dialog = "note" }, label = { Text("Make note") })
-            AssistChip(enabled = text.isNotEmpty(), onClick = { dialog = "word" }, label = { Text("Save as word") })
-            AssistChip(enabled = text.isNotEmpty(), onClick = { dialog = "edit" }, label = { Text("Edit & copy") })
-            TextButton(onClick = onClose) { Text("Done", color = Color.White) }
+        // Anchored panel: always inside the visible area, above the system bar and the keyboard.
+        Surface(Modifier.fillMaxWidth().navigationBarsPadding().imePadding(), color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { picked = lines.indices.toSet() }) { Text("All") }
+                    TextButton(onClick = { picked = emptySet() }) { Text("Clear") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onClose) { Text("Done") }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    PanelAction(Icons.Filled.ContentCopy, "Copy", text.isNotEmpty()) { copyText(context, text); toast(app, "Copied") }
+                    PanelAction(Icons.Filled.NoteAdd, "Note", text.isNotEmpty()) { dialog = "note" }
+                    PanelAction(Icons.Filled.MenuBook, "Word", text.isNotEmpty()) { dialog = "word" }
+                    PanelAction(Icons.Filled.Movie, "Discover", text.isNotEmpty()) { dialog = "discover" }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    PanelAction(Icons.Filled.Share, "Share", text.isNotEmpty()) {
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                        startSafely(context, Intent.createChooser(send, "Share text").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                    PanelAction(Icons.Filled.Search, "Search", text.isNotEmpty()) { PendingSearch.text = text.replace('\n', ' ').take(80); onClose(); nav.navigate("search") }
+                    PanelAction(Icons.Filled.Edit, "Edit", text.isNotEmpty()) { dialog = "edit" }
+                    Spacer(Modifier.width(72.dp))
+                }
+            }
         }
     }
     when (dialog) {
@@ -128,8 +159,25 @@ fun TextSelectLayer(shot: Screenshot, onClose: () -> Unit) {
                 toast(app, if (ok) "Word saved" else "Needs a meaning, or the word already exists")
             }
         }
+        "discover" -> Choose("Save \"${text.replace('\n', ' ').take(30)}\" as", listOf(DiscoveryChoice.ANIME, DiscoveryChoice.MOVIE, DiscoveryChoice.TV).map { c ->
+            c.label to { app.scope.launch { toast(app, repo.addDiscoveryManually(text, shot.id, c)) }; Unit }
+        }, { dialog = "" })
         "edit" -> TextPrompt("Edit text, then copy", initial = text, label = "Text", multiline = true, onDismiss = { dialog = "" }) { edited ->
             copyText(context, edited); toast(app, "Copied")
         }
     }
 }
+
+@Composable
+private fun PanelAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(72.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick).padding(vertical = 6.dp).graphicsLayer { alpha = if (enabled) 1f else 0.38f },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/** Text handed from the text-selection panel to the Search tab. */
+object PendingSearch { var text: String? = null }

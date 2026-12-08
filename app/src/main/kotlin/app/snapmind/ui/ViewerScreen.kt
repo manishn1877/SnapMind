@@ -149,7 +149,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
             list.getOrNull(page)?.let { ZoomableImage(it) }
         }
     }
-    if (selecting) androidx.compose.ui.window.Dialog(onDismissRequest = { selecting = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { TextSelectLayer(shot) { selecting = false } }
+    if (selecting) androidx.compose.ui.window.Dialog(onDismissRequest = { selecting = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { TextSelectLayer(nav, shot) { selecting = false } }
     if (details) ModalBottomSheet(onDismissRequest = { details = false }) { Details(nav, shot) { details = false } }
 }
 
@@ -167,7 +167,13 @@ private fun Details(nav: NavHostController, shot: Screenshot, close: () -> Unit)
     var dialog by remember { mutableStateOf("") }
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-        ListItem(headlineContent = { Text(shot.displayName) }, supportingContent = { Text(formatDate(shot.dateAdded) + (shot.sourceApp?.let { " · $it" } ?: "")) })
+        ListItem(headlineContent = { Text(shot.displayName) }, supportingContent = {
+            Text(
+                formatDate(shot.dateAdded) + (shot.sourceApp?.let { " · $it" } ?: "") +
+                    (if (shot.width > 0) "\n${shot.width} × ${shot.height}" else "") + " · " + android.text.format.Formatter.formatShortFileSize(context, shot.sizeBytes) +
+                    "\nText: " + (if (ocr == null) "not read yet" else if (ocr?.text.isNullOrBlank()) "none found" else "read"),
+            )
+        })
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AssistChip(onClick = { dialog = "collection" }, label = { Text("Collection") })
             AssistChip(onClick = { dialog = "tag" }, label = { Text("Tag") })
@@ -193,12 +199,15 @@ private fun Details(nav: NavHostController, shot: Screenshot, close: () -> Unit)
             notes.forEach { n -> ListItem(headlineContent = { Text(n.title) }, supportingContent = { Text("Note") }, modifier = Modifier.clickable { close(); nav.navigate("note/${n.id}") }) }
             titles.forEach { t -> ListItem(headlineContent = { Text(t.title) }, supportingContent = { Text("Watchlist") }, modifier = Modifier.clickable { close(); nav.navigate("title/${t.id}") }) }
         }
-        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { SectionTitle("Recognised text (from OCR)") }
-            ocr?.let { r -> TextButton(onClick = { copyText(context, r.text) }) { Text("Copy") } }
+        var showText by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().clickable { showText = !showText }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { SectionTitle(if (showText) "Recognised text  ▾" else "Recognised text  ▸") }
+            if (showText) ocr?.let { r -> TextButton(onClick = { copyText(context, r.text) }) { Text("Copy") } }
         }
-        SelectionContainer {
-            Text(ocr?.let { it.text.ifBlank { "No text found." } } ?: "Not read yet.", Modifier.padding(horizontal = 16.dp))
+        androidx.compose.animation.AnimatedVisibility(showText) {
+            SelectionContainer {
+                Text(ocr?.let { it.text.ifBlank { "No text found." } } ?: "Not read yet.", Modifier.padding(horizontal = 16.dp))
+            }
         }
     }
     link?.let { LinkDialog(it) { link = null } }

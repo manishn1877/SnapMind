@@ -74,6 +74,35 @@ class RepositoryTest {
         assertEquals(1, repo.notes.all().size)
     }
 
+    @Test fun askFirstSendsTitlesToDiscoveriesAndChoiceIsRemembered() = runBlocking {
+        repo.ingest(shot(1), anime, "[]", 1, NoteMode.AUTOMATIC, askFirst = true)
+        assertTrue(repo.watch.all().isEmpty())
+        val inbox = repo.discoveries().first()
+        assertEquals(setOf("Attack on Titan", "Death Note", "Demon Slayer"), inbox.map { it.label }.toSet())
+        val d = inbox.single { it.label == "Death Note" }
+        repo.chooseDiscovery(d.id, app.snapmind.data.DiscoveryChoice.TV)
+        assertEquals("TV", repo.watch.all().single { it.title == "Death Note" }.kind)
+        assertEquals(2, repo.discoveries().first().size)
+        // The same title appearing again is filed the way the user chose.
+        repo.ingest(shot(2), "Death Note", "[]", 2, NoteMode.AUTOMATIC)
+        assertEquals("TV", repo.watch.all().single { it.title == "Death Note" }.kind)
+    }
+
+    @Test fun vocabularyChoiceNeedsMeaning() = runBlocking {
+        repo.ingest(shot(1), anime, "[]", 1, NoteMode.AUTOMATIC, askFirst = true)
+        val d = repo.discoveries().first().first()
+        assertEquals("A word needs a meaning", repo.chooseDiscovery(d.id, app.snapmind.data.DiscoveryChoice.WORD))
+        repo.chooseDiscovery(d.id, app.snapmind.data.DiscoveryChoice.WORD, "a thing")
+        assertEquals(1, repo.vocab.all().size)
+    }
+
+    @Test fun statusBarTextIsNotStored() = runBlocking {
+        val id = shot(1)
+        val boxes = """[{"t":"9:41","l":0.05,"y":0.01,"r":0.15,"b":0.03},{"t":"Pasta recipes in Rome","l":0.1,"y":0.2,"r":0.7,"b":0.23}]"""
+        repo.ingest(id, "9:41\nPasta recipes in Rome", boxes, 1, NoteMode.MANUAL)
+        assertEquals("Pasta recipes in Rome", repo.shots.ocr(id)!!.text)
+    }
+
     @Test fun manualModeOnlyIndexes() = runBlocking {
         val id = shot(1)
         read(id, anime, NoteMode.MANUAL)
