@@ -103,6 +103,18 @@ class RepositoryTest {
         assertEquals("Pasta recipes in Rome", repo.shots.ocr(id)!!.text)
     }
 
+    @Test fun autosaveCreatesOnceThenUpdatesAndKeepsTicks() = runBlocking {
+        val id = repo.autosaveNote(null, "Trip", "", app.snapmind.core.NoteKind.CHECKLIST, listOf("tent", "torch"), emptyList(), null)
+        repo.toggleItem(repo.notes.items(id).first { it.text == "tent" })
+        val again = repo.autosaveNote(id, "Trip 2", "", app.snapmind.core.NoteKind.CHECKLIST, listOf("tent", "torch", "map"), listOf("outdoors"), null)
+        assertEquals(id, again)
+        assertEquals(1, repo.notes.all().size)
+        assertEquals("Trip 2", repo.notes.get(id)!!.title)
+        val items = repo.notes.items(id)
+        assertEquals(listOf("tent", "torch", "map"), items.map { it.text })
+        assertTrue(items.first { it.text == "tent" }.checked)
+    }
+
     @Test fun manualModeOnlyIndexes() = runBlocking {
         val id = shot(1)
         read(id, anime, NoteMode.MANUAL)

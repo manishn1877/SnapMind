@@ -25,7 +25,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 enum class Tool(val label: String) {
-    CROP("Crop"), PEN("Draw"), HIGHLIGHT("Highlight"), ARROW("Arrow"), LINE("Line"), BOX("Box"), OVAL("Oval"),
+    CROP("Crop"), PEN("Draw"), HIGHLIGHT("Highlight"), ARROW("Arrow"), LINE("Line"), BOX("Rectangle"), OVAL("Circle"),
     TEXT("Text"), BLUR("Blur"), PIXELATE("Pixelate"), REDACT("Redact"), ROTATE("Rotate")
 }
 

@@ -319,6 +319,25 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         id
     }
 
+    /** Creates the note on first call and updates it afterwards. Used by the editor's autosave, so it must be idempotent. */
+    suspend fun autosaveNote(
+        id: Long?, title: String, body: String, kind: NoteKind, items: List<String>, labels: List<String>, screenshotId: Long?,
+    ): Long = db.withTransaction {
+        val clean = title.trim().ifEmpty { (body.lines().firstOrNull { it.isNotBlank() } ?: items.firstOrNull { it.isNotBlank() } ?: kind.label).take(60) }
+        if (id == null || notes.get(id) == null) return@withTransaction createNote(clean, body, kind, items, labels, screenshotId = screenshotId)
+        val n = notes.get(id)!!
+        notes.update(n.copy(title = clean, userText = body, updatedAt = clock()))
+        val old = notes.items(id)
+        val wanted = items.filter { it.isNotBlank() }.map { it.trim() }
+        // Keep ticks on items whose text did not change.
+        old.forEach { notes.deleteItem(it) }
+        wanted.forEachIndexed { i, t -> notes.insertItem(NoteItem(noteId = id, text = t, checked = old.any { it.text == t && it.checked }, position = i)) }
+        notes.clearLabels(id)
+        labels.map { it.trim() }.filter { it.isNotEmpty() }.forEach { notes.addLabel(NoteLabel(id, it)) }
+        if (screenshotId != null) notes.attach(NoteScreenshot(id, screenshotId))
+        id
+    }
+
     suspend fun editNote(id: Long, title: String, userText: String?) {
         val n = notes.get(id) ?: return
         notes.update(n.copy(title = title, userText = userText, updatedAt = clock()))

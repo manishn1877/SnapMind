@@ -11,6 +11,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -79,7 +82,8 @@ fun EditorScreen(nav: NavHostController, shotId: Long) {
     var ops by remember { mutableStateOf(emptyList<EditOp>()) }
     var redo by remember { mutableStateOf(emptyList<EditOp>()) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var tool by remember { mutableStateOf(Tool.CROP) }
+    var tool by remember { mutableStateOf(Tool.PEN) }
+    var group by remember { mutableStateOf(ToolGroup.MARKUP) }
     var ink by remember { mutableIntStateOf(0) }
     var draft by remember { mutableStateOf(emptyList<Float>()) }
     var textAt by remember { mutableStateOf<List<Float>?>(null) }
@@ -156,8 +160,7 @@ fun EditorScreen(nav: NavHostController, shotId: Long) {
         actions = {
             IconButton(enabled = ops.isNotEmpty(), onClick = { redo = redo + ops.last(); ops = ops.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Undo, "Undo") }
             IconButton(enabled = redo.isNotEmpty(), onClick = { ops = ops + redo.last(); redo = redo.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Redo, "Redo") }
-            IconButton(enabled = preview != null, onClick = { dialog = "save" }) { Icon(Icons.Filled.Save, "Save a copy") }
-            IconButton(enabled = preview != null, onClick = { dialog = "more" }) { Icon(Icons.Filled.MoreVert, "More") }
+            IconButton(enabled = preview != null, onClick = { dialog = "save" }) { Icon(Icons.Filled.Save, "Save") }
         },
     ) { modifier ->
         val image = preview
@@ -207,50 +210,107 @@ fun EditorScreen(nav: NavHostController, shotId: Long) {
                     }
                 }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                inks.forEachIndexed { i, (name, color) ->
-                    Box(
-                        Modifier.size(if (i == ink) 40.dp else 32.dp).clip(CircleShape).background(color).semantics { contentDescription = "$name ink" }
-                            .clickable { ink = i },
-                    )
-                }
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tool.entries.forEach { t ->
-                    FilterChip(selected = tool == t && t != Tool.ROTATE, onClick = { if (t == Tool.ROTATE) push(EditOp(Tool.ROTATE)) else tool = t }, label = { Text(t.label) })
-                }
-            }
-        }
-    }
-    textAt?.let { at -> TextPrompt("Add text", onDismiss = { textAt = null }) { push(EditOp(Tool.TEXT, at, inks[ink].second.toArgb(), text = it)) } }
-    when (dialog) {
-        "save" -> Choose(
-            "Save a copy",
-            listOf(
-                "PNG, full size" to { export(false, 100, 1f) },
-                "JPEG, high quality" to { export(true, 92, 1f) },
-                "JPEG, compressed" to { export(true, 65, 1f) },
-                "JPEG, half size" to { export(true, 85, 0.5f) },
-                "Only keep the editable project" to { persist(); toast(app, "Edit project saved") },
-            ),
-            { dialog = "" },
-        )
-        "more" -> Choose(
-            "Tools",
-            listOf(
-                "Auto-crop plain borders" to {
+            ToolDock(
+                group = group, tool = tool, ink = ink,
+                onGroup = { g -> group = g; tool = g.tools.first() },
+                onTool = { t -> if (t == Tool.ROTATE) push(EditOp(Tool.ROTATE)) else tool = t },
+                onInk = { ink = it },
+                onAutoCrop = {
                     val current = preview
                     if (current != null) app.scope.launch {
                         val op = withContext(Dispatchers.Default) { Renderer.autoCrop(current) }
                         if (op == null) toast(app, "No plain border found") else push(op)
                     }
-                    Unit
                 },
-                "Cover sensitive text" to { redactSensitive() },
-                "Remove all edits" to { ops = emptyList(); redo = emptyList() },
+                onCoverSensitive = { redactSensitive() },
+                onClear = { ops = emptyList(); redo = emptyList() },
+                onCreateHelp = { nav.navigate("gallery") { popUpTo("gallery") } ; toast(app, "Select screenshots, then choose Stitch, Collage or PDF") },
+                hasEdits = ops.isNotEmpty(),
+            )
+        }
+    }
+    textAt?.let { at -> TextPrompt("Add text", onDismiss = { textAt = null }) { push(EditOp(Tool.TEXT, at, inks[ink].second.toArgb(), text = it)) } }
+    when (dialog) {
+        "save" -> Choose(
+            "Save",
+            listOf(
+                "Save edited copy" to { dialog = "copy" },
+                "Save as editable project" to { persist(); toast(app, "Project saved. Reopen the editor to continue."); dialog = "" },
+                "Discard changes" to { ops = saved; redo = emptyList(); dialog = "" },
+            ),
+            { dialog = "" },
+            footer = { Text("A copy is a new picture in Pictures/SnapMind. An editable project keeps your edits so you can change them later. The original is never overwritten.", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = androidx.compose.material3.MaterialTheme.typography.bodySmall) },
+        )
+        "copy" -> Choose(
+            "Format",
+            listOf(
+                "PNG, full quality" to { export(false, 100, 1f) },
+                "JPEG, high quality" to { export(true, 92, 1f) },
+                "JPEG, small file" to { export(true, 65, 1f) },
+                "JPEG, half size" to { export(true, 85, 0.5f) },
             ),
             { dialog = "" },
         )
-        "leave" -> Choose("Unsaved edits", listOf("Keep as editable project" to { persist(); nav.popBackStack(); Unit }, "Discard changes" to { nav.popBackStack(); Unit }), { dialog = "" })
+        "leave" -> Choose(
+            "Unsaved edits",
+            listOf("Save as editable project" to { persist(); nav.popBackStack(); Unit }, "Save edited copy" to { dialog = "copy" }, "Discard changes" to { nav.popBackStack(); Unit }),
+            { dialog = "" },
+        )
+    }
+}
+
+enum class ToolGroup(val label: String, val tools: List<Tool>) {
+    MARKUP("Markup", listOf(Tool.PEN, Tool.HIGHLIGHT, Tool.ARROW, Tool.LINE, Tool.BOX, Tool.OVAL, Tool.TEXT)),
+    PRIVACY("Privacy", listOf(Tool.BLUR, Tool.PIXELATE, Tool.REDACT)),
+    ADJUST("Adjust", listOf(Tool.CROP, Tool.ROTATE)),
+    CREATE("Create", emptyList()),
+}
+
+/** Four groups; the chosen group opens one compact row of its tools. Nothing else is on screen. */
+@Composable
+private fun ToolDock(
+    group: ToolGroup, tool: Tool, ink: Int, onGroup: (ToolGroup) -> Unit, onTool: (Tool) -> Unit, onInk: (Int) -> Unit,
+    onAutoCrop: () -> Unit, onCoverSensitive: () -> Unit, onClear: () -> Unit, onCreateHelp: () -> Unit, hasEdits: Boolean,
+) {
+    androidx.compose.material3.Surface(Modifier.fillMaxWidth().navigationBarsPadding(), color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
+        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.animation.AnimatedContent(group, label = "tools") { g ->
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when (g) {
+                        ToolGroup.MARKUP -> {
+                            g.tools.forEach { t -> FilterChip(selected = tool == t, onClick = { onTool(t) }, label = { Text(t.label) }) }
+                            Spacer(Modifier.width(8.dp))
+                            inks.forEachIndexed { i, (name, color) ->
+                                Box(Modifier.size(if (i == ink) 36.dp else 28.dp).clip(CircleShape).background(color).semantics { contentDescription = "$name ink" }.clickable { onInk(i) })
+                            }
+                        }
+                        ToolGroup.PRIVACY -> {
+                            g.tools.forEach { t -> FilterChip(selected = tool == t, onClick = { onTool(t) }, label = { Text(t.label) }) }
+                            androidx.compose.material3.AssistChip(onClick = onCoverSensitive, label = { Text("Cover sensitive text") })
+                        }
+                        ToolGroup.ADJUST -> {
+                            FilterChip(selected = tool == Tool.CROP, onClick = { onTool(Tool.CROP) }, label = { Text("Crop") })
+                            androidx.compose.material3.AssistChip(onClick = onAutoCrop, label = { Text("Auto-crop") })
+                            androidx.compose.material3.AssistChip(onClick = { onTool(Tool.ROTATE) }, label = { Text("Rotate") })
+                        }
+                        ToolGroup.CREATE -> {
+                            androidx.compose.material3.AssistChip(onClick = onCreateHelp, label = { Text("Stitch, collage or PDF: choose screenshots in Gallery") })
+                        }
+                    }
+                    if (hasEdits) androidx.compose.material3.TextButton(onClick = onClear) { Text("Remove all edits") }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ToolGroup.entries.forEach { g ->
+                    val on = g == group
+                    Column(
+                        Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                            .background(if (on) androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .clickable { onGroup(g) }.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { Text(g.label, style = androidx.compose.material3.MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
     }
 }

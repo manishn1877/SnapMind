@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 (8 December 2026)
+* Image editor: tools are grouped into Markup, Privacy, Adjust and Create. Only the chosen group's tools are shown, with the ink colours under Markup. Rectangle and Circle replace Box and Oval.
+* Saving is now three clear choices: save an edited copy (then pick a format), save as an editable project, or discard changes. The original is never overwritten.
+* New note editor: a plain title and writing area that saves by itself shortly after you stop typing ("Saving…", "Saved" at the top). Checklist, link, labels and a screenshot are optional chips that open only when you want them. Nothing is created until you type something.
+* Dependabot enabled for Gradle and GitHub Actions so vulnerable dependencies get a pull request.
+
 ## 0.3.2 (8 December 2026)
 * Navigation: Gallery, Discoveries, Notes, Search, More. More holds Collections, Links, Reminders, Similar images, Updates and Settings. Screens fade and slide in (off with Reduce animations); Discoveries shows how many titles are waiting.
 * Discoveries inbox: titles SnapMind is unsure about (or all of them, if you turn on "Ask before adding detected titles") wait as cards. Choose Anime, Movie, TV or Vocabulary with one tap, or press and hold a card and drag it onto a category. Your choice is remembered for next time. Nothing is ever marked watched automatically.

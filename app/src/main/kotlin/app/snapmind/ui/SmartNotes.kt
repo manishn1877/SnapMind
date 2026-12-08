@@ -5,6 +5,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -275,52 +285,100 @@ fun NewNoteScreen(nav: NavHostController, kindName: String) {
     var url by rememberSaveable { mutableStateOf("") }
     var labelsText by rememberSaveable { mutableStateOf("") }
     var items by rememberSaveable { mutableStateOf(listOf("")) }
-    var attach by remember { mutableStateOf<Long?>(null) }
+    var noteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var attach by rememberSaveable { mutableStateOf<Long?>(null) }
+    var showChecklist by rememberSaveable { mutableStateOf(kind == NoteKind.CHECKLIST) }
+    var showLink by rememberSaveable { mutableStateOf(kind == NoteKind.LINK) }
+    var showLabels by rememberSaveable { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var state by remember { mutableStateOf("") }
     val shots by live(emptyList<Screenshot>()) { app.repository.shots.visible() }
+    val attached = shots.firstOrNull { it.id == attach }
+    val hasContent = title.isNotBlank() || body.isNotBlank() || url.isNotBlank() || items.any { it.isNotBlank() }
+    val saveKind = if (showChecklist && body.isBlank()) NoteKind.CHECKLIST else if (kind == NoteKind.CHECKLIST) NoteKind.GENERAL else kind
 
-    val canSave = title.isNotBlank() || body.isNotBlank() || url.isNotBlank() || items.any { it.isNotBlank() }
+    suspend fun save() {
+        if (!hasContent) return
+        state = "Saving…"
+        noteId = app.repository.autosaveNote(noteId, title, body, saveKind, if (showChecklist) items else emptyList(), labelsText.split(','), attach)
+        state = "Saved"
+    }
+    // Autosave shortly after typing stops. Nothing is created until there is something to keep.
+    LaunchedEffect(title, body, items, labelsText, attach, showChecklist) {
+        if (!hasContent) return@LaunchedEffect
+        state = "Editing…"
+        kotlinx.coroutines.delay(700)
+        save()
+    }
+
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("New ${kind.label.lowercase()}") },
-            navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            title = { Text(state.ifEmpty { "New note" }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            navigationIcon = { IconButton(onClick = { app.scope.launch { save(); nav.popBackStack() } }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back, your note is saved automatically") } },
             actions = {
-                TextButton(enabled = canSave, onClick = {
+                androidx.compose.material3.FilledTonalButton(enabled = hasContent, onClick = {
                     app.scope.launch {
-                        var text = body
-                        var noteTitle = title.trim()
-                        if (kind == NoteKind.LINK) {
+                        if (url.isNotBlank()) {
                             val normalized = LinkExtractor.normalizeWeb(url.trim())
                             if (normalized == null) { error = "That does not look like a web link"; return@launch }
-                            text = listOf(normalized.value, body).filter { it.isNotBlank() }.joinToString("\n")
-                            if (noteTitle.isEmpty()) noteTitle = normalized.domain ?: normalized.value
-                        }
-                        if (noteTitle.isEmpty()) noteTitle = (text.lines().firstOrNull { it.isNotBlank() } ?: items.firstOrNull { it.isNotBlank() } ?: kind.label).take(60)
-                        val id = app.repository.createNote(noteTitle, text, kind, if (kind == NoteKind.CHECKLIST) items else emptyList(), labelsText.split(','), screenshotId = attach)
-                        if (kind == NoteKind.LINK) app.repository.saveLinkManually(url, title, body, "", attach, id)
-                        nav.popBackStack(); nav.navigate("note/$id")
+                            save()
+                            noteId?.let { app.repository.saveLinkManually(url, title, body, "", attach, it) }
+                        } else save()
+                        nav.popBackStack()
                     }
-                }) { Text("Save") }
+                }) { Text("Done") }
+                Spacer(Modifier.width(8.dp))
             },
         )
     }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(title, { title = it }, label = { Text(if (kind == NoteKind.CUSTOM) "Name" else "Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (kind == NoteKind.LINK) OutlinedTextField(url, { url = it }, label = { Text("Link") }, singleLine = true, isError = error != null, supportingText = { error?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
-            if (kind == NoteKind.CHECKLIST) {
-                items.forEachIndexed { i, text ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedTextField(text, { v -> items = items.toMutableList().also { it[i] = v } }, label = { Text("Item ${i + 1}") }, singleLine = true, modifier = Modifier.weight(1f))
-                        if (items.size > 1) IconButton(onClick = { items = items.toMutableList().also { it.removeAt(i) } }) { Icon(Icons.Filled.Close, "Remove item") }
+        Column(Modifier.padding(padding).imePadding().padding(horizontal = 20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.text.BasicTextField(
+                title, { title = it }, singleLine = true,
+                textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { inner -> Box { if (title.isEmpty()) Text("Title", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)); inner() } },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            androidx.compose.foundation.text.BasicTextField(
+                body, { body = it },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { inner -> Box { if (body.isEmpty()) Text("Write something…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)); inner() } },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp),
+            )
+            androidx.compose.animation.AnimatedVisibility(showChecklist) {
+                Column {
+                    items.forEachIndexed { i, text ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.CheckBoxOutlineBlank, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            androidx.compose.material3.TextField(
+                                text, { v -> items = items.toMutableList().also { it[i] = v } }, singleLine = true, placeholder = { Text("Item") },
+                                colors = androidx.compose.material3.TextFieldDefaults.colors(focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent, focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent, unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (items.size > 1) IconButton(onClick = { items = items.toMutableList().also { it.removeAt(i) } }) { Icon(Icons.Filled.Close, "Remove item") }
+                        }
                     }
+                    TextButton(onClick = { items = items + "" }) { Text("+ Item") }
                 }
-                TextButton(onClick = { items = items + "" }) { Text("+ Add item") }
-            } else {
-                OutlinedTextField(body, { body = it }, label = { Text(if (kind == NoteKind.LINK) "Description (optional)" else "Note") }, minLines = 5, modifier = Modifier.fillMaxWidth())
             }
-            OutlinedTextField(labelsText, { labelsText = it }, label = { Text("Labels, comma-separated") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { picking = true }) { Text(if (attach == null) "Attach a screenshot (optional)" else "Screenshot attached · change") }
+            androidx.compose.animation.AnimatedVisibility(showLink) {
+                OutlinedTextField(url, { url = it; error = null }, label = { Text("Link") }, singleLine = true, isError = error != null, supportingText = { error?.let { Text(it) } }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+            }
+            androidx.compose.animation.AnimatedVisibility(showLabels) {
+                OutlinedTextField(labelsText, { labelsText = it }, label = { Text("Labels, comma-separated") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+            }
+            attached?.let { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Thumbnail(it, Modifier.size(width = 56.dp, height = 78.dp).clip(RoundedCornerShape(12.dp)), 160)
+                TextButton(onClick = { attach = null }) { Text("Detach") }
+            } }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.AssistChip(onClick = { showChecklist = !showChecklist }, label = { Text(if (showChecklist) "Hide checklist" else "Checklist") })
+                androidx.compose.material3.AssistChip(onClick = { showLink = !showLink }, label = { Text(if (showLink) "Hide link" else "Link") })
+                androidx.compose.material3.AssistChip(onClick = { showLabels = !showLabels }, label = { Text(if (showLabels) "Hide labels" else "Labels") })
+                androidx.compose.material3.AssistChip(onClick = { picking = true }, label = { Text(if (attach == null) "Screenshot" else "Change screenshot") })
+            }
         }
     }
     if (picking) androidx.compose.material3.AlertDialog(
