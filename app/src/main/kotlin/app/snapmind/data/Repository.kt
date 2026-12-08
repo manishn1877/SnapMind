@@ -1,6 +1,7 @@
 package app.snapmind.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.flow.first
 import app.snapmind.core.Analysis
 import app.snapmind.core.Category
 import app.snapmind.core.Confidence
@@ -23,6 +24,8 @@ import app.snapmind.core.VocabCandidate
 import app.snapmind.core.VocabDetector
 import app.snapmind.core.ConfidenceModel
 import app.snapmind.core.AutoNotePolicy
+import app.snapmind.core.OcrLine
+import app.snapmind.core.ScreenTextCleaner
 import app.snapmind.core.DataSource
 import app.snapmind.core.LearnStatus
 
@@ -35,6 +38,8 @@ data class SearchResults(
 )
 
 /** All multi-table changes go through here, inside transactions. */
+enum class DiscoveryChoice(val label: String) { ANIME("Anime"), MOVIE("Movie"), TV("TV show"), WORD("Vocabulary") }
+
 class Repository(val db: AppDatabase, private val clock: () -> Long = System::currentTimeMillis) {
     val shots = db.shots()
     val organize = db.organize()
@@ -45,8 +50,10 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     val vocab = db.vocab()
 
     /** Stores OCR output and derived data. Safe to run again for the same screenshot. */
-    suspend fun ingest(shotId: Long, text: String, boxes: String, hash: Long, mode: NoteMode, threshold: Double = 0.5, vocabulary: Boolean = true): Unit = db.withTransaction {
+    suspend fun ingest(shotId: Long, rawText: String, boxes: String, hash: Long, mode: NoteMode, threshold: Double = 0.5, vocabulary: Boolean = true, askFirst: Boolean = false): Unit = db.withTransaction {
         val shot = shots.get(shotId) ?: return@withTransaction
+        // The phone's own interface (clock, battery, tab bars) and repeated lines are not content.
+        val text = cleanedText(rawText, boxes)
         val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
         val corrections = misc.corrections().associate { it.key to Category.from(it.category) }
         val result = ConfidenceModel.classify(text, shot.displayName, analysis.watch, corrections, "shot:$shotId", threshold)
@@ -60,10 +67,19 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         reindex(shotId)
         // Suggestion mode is gone: SnapMind either adds the clear things itself or does nothing.
         if (mode != NoteMode.MANUAL) {
-            applyAnalysis(shotId, analysis, category, result.confidence)
+            applyAnalysis(shotId, analysis, category, result.confidence, askFirst)
             if (vocabulary) applyVocab(shotId, text, analysis)
         }
     }
+
+    private fun cleanedText(raw: String, boxes: String): String = try {
+        val a = org.json.JSONArray(boxes)
+        val lines = (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            OcrLine(o.getString("t"), o.getDouble("l").toFloat(), o.getDouble("y").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat())
+        }
+        if (lines.isEmpty()) raw else ScreenTextCleaner.cleanText(lines)
+    } catch (e: org.json.JSONException) { raw }
 
     /** The user explicitly asked for a note from this screenshot. Returns a short description of the outcome. */
     suspend fun generateNow(shotId: Long): String = db.withTransaction {
@@ -86,7 +102,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     }
 
     /** Adds what is clearly in the screenshot. Returns how many titles were created. Unclear things are skipped, not queued. */
-    private suspend fun applyAnalysis(shotId: Long, analysis: Analysis, category: Category, confidence: Double): Int {
+    private suspend fun applyAnalysis(shotId: Long, analysis: Analysis, category: Category, confidence: Double, askFirst: Boolean = false): Int {
         var added = 0
         val corrections = misc.corrections().associate { it.key to it.category }
         analysis.watch?.titles?.forEach { raw ->
@@ -94,13 +110,54 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             val t = corrections["title:" + TitleNormalizer.key(raw.title)]?.let { raw.copy(kind = MediaKind.from(it)) } ?: raw
             when (val m = match(t)) {
                 is TitleMatch.Same -> { if (watch.get(m.id)?.removed != true) watch.attach(TitleScreenshot(m.id, shotId)) }
-                is TitleMatch.Uncertain -> Unit
-                TitleMatch.New -> if (t.confidence != Confidence.LOW) { createTitle(t.title, t.kind, shotId); added++ }
+                // Could be a spelling variant of a saved title or a different one: let the user decide.
+                is TitleMatch.Uncertain -> propose(shotId, t, "SIMILAR", m.id)
+                TitleMatch.New -> when {
+                    askFirst || t.confidence == Confidence.LOW -> propose(shotId, t, if (t.confidence == Confidence.LOW) "UNSURE" else "ASK")
+                    else -> { createTitle(t.title, t.kind, shotId); added++ }
+                }
             }
         }
         // Notes are only for screenshots that are clearly about one thing; never for chats, payments, times or social media.
         if (analysis.watch == null) analysis.note?.takeIf { AutoNotePolicy.allows(category, confidence) }?.let { saveDraft(shotId, it) }
         return added
+    }
+
+    /** Puts a detected title in the Discoveries inbox unless it is already there, saved, or was dismissed before. */
+    private suspend fun propose(shotId: Long, t: DetectedTitle, reason: String, possibleTitleId: Long? = null) {
+        if (watch.all().any { it.matchKey == TitleNormalizer.key(t.title) && it.removed }) return
+        misc.suggest(Suggestion(screenshotId = shotId, type = "TITLE", label = t.title.trim(), kind = t.kind.name, possibleTitleId = possibleTitleId,
+            confidence = when (t.confidence) { Confidence.HIGH -> 0.9; Confidence.MEDIUM -> 0.65; Confidence.LOW -> 0.35 }, reason = reason))
+    }
+
+    fun discoveries() = misc.suggestions()
+
+    /** The user picked where a discovery belongs. Their choice is remembered for the next time this title appears. */
+    suspend fun chooseDiscovery(id: Long, choice: DiscoveryChoice, meaning: String = ""): String = db.withTransaction {
+        val d = misc.suggestions().first().firstOrNull { it.id == id } ?: return@withTransaction "Already handled"
+        val kind = when (choice) { DiscoveryChoice.ANIME -> MediaKind.ANIME; DiscoveryChoice.MOVIE -> MediaKind.MOVIE; DiscoveryChoice.TV -> MediaKind.TV; DiscoveryChoice.WORD -> null }
+        if (kind != null) {
+            misc.putCorrection(CorrectionRow("title:${TitleNormalizer.key(d.label)}", kind.name, clock()))
+            createTitle(d.label, kind, d.screenshotId, DataSource.USER)
+        } else {
+            if (meaning.isBlank()) return@withTransaction "A word needs a meaning"
+            val key = d.label.trim().lowercase()
+            val id2 = vocab.byKey(key)?.id ?: vocab.insert(Vocab(word = d.label.trim(), matchKey = key, meaning = meaning.trim(), source = DataSource.USER.name, userEdited = true, createdAt = clock(), updatedAt = clock()))
+            vocab.attach(VocabScreenshot(id2, d.screenshotId))
+        }
+        misc.deleteSuggestion(id)
+        "Saved"
+    }
+
+    suspend fun dismissDiscovery(id: Long) = misc.deleteSuggestion(id)
+
+    /** Adds a title the user selected by hand (for example from the text-selection panel). */
+    suspend fun addDiscoveryManually(label: String, shotId: Long, choice: DiscoveryChoice, meaning: String = ""): String {
+        val clean = label.replace('\n', ' ').trim()
+        if (clean.isEmpty()) return "Nothing selected"
+        val rowId = misc.suggest(Suggestion(screenshotId = shotId, type = "TITLE", label = clean, kind = MediaKind.MOVIE.name, confidence = 1.0, reason = "MANUAL"))
+        val row = misc.suggestions().first().firstOrNull { it.screenshotId == shotId && it.label == clean }
+        return chooseDiscovery(row?.id ?: rowId, choice, meaning)
     }
 
     private suspend fun match(t: DetectedTitle): TitleMatch =
@@ -378,7 +435,6 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         val junk = notes.all().filter { it.source == DataSource.OCR.name && it.userText == null && it.trashedAt == null &&
             it.kind in setOf(NoteKind.CONVERSATION.name, NoteKind.PAYMENT.name) }
         junk.forEach { notes.update(it.copy(trashedAt = clock(), pinned = false)) }
-        misc.clearSuggestions()
         junk.size
     }
 

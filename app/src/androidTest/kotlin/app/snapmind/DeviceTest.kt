@@ -154,7 +154,7 @@ class LaunchTest {
 
     @Test fun opensAndNavigates() {
         ui.onNodeWithText("SnapMind").assertExists()
-        ui.onNodeWithText("Watch").performClick()
+        ui.onNodeWithText("Discoveries").performClick()
         waitForText("Anime")
         ui.onNodeWithText("Vocabulary").performClick()
         waitForText("Flashcards")
@@ -162,6 +162,9 @@ class LaunchTest {
         waitForText("Smart Notes")
         ui.onNodeWithText("Search").performClick()
         ui.waitForIdle()
+        ui.onNodeWithText("More").performClick()
+        waitForText("Settings")
+        waitForText("Collections")
         ui.onNodeWithText("Gallery").performClick()
         waitForText("Favorites")
     }

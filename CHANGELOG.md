@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 (8 December 2026)
+* Navigation: Gallery, Discoveries, Notes, Search, More. More holds Collections, Links, Reminders, Similar images, Updates and Settings. Screens fade and slide in (off with Reduce animations); Discoveries shows how many titles are waiting.
+* Discoveries inbox: titles SnapMind is unsure about (or all of them, if you turn on "Ask before adding detected titles") wait as cards. Choose Anime, Movie, TV or Vocabulary with one tap, or press and hold a card and drag it onto a category. Your choice is remembered for next time. Nothing is ever marked watched automatically.
+* Cleaner text: the status bar (clock, signal, battery, data speed), system buttons, an app's tab bar and repeated lines are removed from recognised text, so they no longer reach notes, search or the text panel.
+* Select text: the action panel is anchored above the system bar and the keyboard, and now offers Copy, Note, Word, Discover, Share, Search and Edit.
+* Screenshot details: size, dimensions and text status; recognised text is collapsed.
+* CI: release signing fingerprint shown in the run summary with a warning when the debug key was used.
+* Docs: security audit and Play Protect notes.
+
 ## 0.3.1 (8 December 2026)
 * Smart Notes fill themselves again: any screenshot with a clear subject gets a short note (a title plus a few key lines). Chats, payments, social posts, games, vocabulary and watch screenshots are still skipped. Notes made automatically are a gist, not all the recognised text.
 * Existing screenshots get their missing notes once after updating; Settings has "Fill notes from my screenshots" to do it again.

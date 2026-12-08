@@ -106,7 +106,7 @@ fun CollectionScreen(nav: NavHostController, id: Long) {
 fun SearchScreen(nav: NavHostController) {
     val app = appContext()
     val repo = app.repository
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf(PendingSearch.text.also { PendingSearch.text = null } ?: "") }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     var link by remember { mutableStateOf<Link?>(null) }
     val library by live(emptyList<Screenshot>()) { repo.shots.visible() }
