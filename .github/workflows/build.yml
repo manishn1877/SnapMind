@@ -134,6 +134,7 @@ jobs:
           arch: x86_64
           script: |
             ./gradlew :app:connectedDebugAndroidTest --console=plain
+            adb pull /sdcard/Android/data/app.snapmind/files/ui-shots ui-shots || true
             ./scripts/smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()
@@ -142,4 +143,5 @@ jobs:
           path: |
             app/build/reports/
             smoke.png
+            ui-shots/
           if-no-files-found: ignore
