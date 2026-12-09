@@ -10,7 +10,7 @@ lifecycle = "2.8.7"
 [libraries]
 core-ktx = { module = "androidx.core:core-ktx", version = "1.15.0" }
 activity-compose = { module = "androidx.activity:activity-compose", version = "1.9.3" }
-navigation-compose = { module = "androidx.navigation:navigation-compose", version = "2.8.5" }
+navigation-compose = { module = "androidx.navigation:navigation-compose", version = "2.10.2" }
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
