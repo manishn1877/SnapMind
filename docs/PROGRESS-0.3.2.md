@@ -13,9 +13,10 @@
 
 Next: Milestone 5 (image editor toolbar groups and save choices), then Milestone 3 (note editor).
 
-## Still open after 0.3.3
-* Shared-element transitions and Watchlist drag-to-reorder (the Discoveries inbox drag exists).
-* Create group in the editor points to the Gallery selection bar (Stitch, Collage, PDF) instead of running inside the editor.
-* Compose UI tests for the editor dock and the Discoveries inbox.
-* Dependency vulnerability scan: Dependabot is now configured; its first results appear on GitHub.
-* Physical-device, TalkBack, font-scale and small-screen testing. Before/after screenshots.
+## Still open after 0.3.4
+* Shared-element transitions (Gallery to Viewer): not done. It needs the Viewer to be restructured around `SharedTransitionLayout`, which is a larger change than fits safely here.
+* Manual Watchlist drag-to-reorder: dropped on purpose. Watch lists now order themselves by status, so a manual order would fight the automatic one. Dragging cards in the Discoveries inbox exists.
+* The editor's Create group points to the Gallery selection bar (Stitch, Collage, PDF).
+* Dependency vulnerability scan: Dependabot is configured; its first results appear on GitHub.
+* Physical-device, TalkBack, font-scale and small-screen testing.
+* Screens captured on the emulator are attached to each CI run (artifact `device-reports`, folder `ui-shots`).

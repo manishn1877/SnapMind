@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 (9 December 2026)
+* Tests: UI tests for the editor tool groups and the Discoveries inbox. CI now attaches emulator screenshots of the screens it tests.
+* Docs: what remains is listed honestly in docs/PROGRESS-0.3.2.md.
+
 ## 0.3.3 (8 December 2026)
 * Image editor: tools are grouped into Markup, Privacy, Adjust and Create. Only the chosen group's tools are shown, with the ink colours under Markup. Rectangle and Circle replace Box and Oval.
 * Saving is now three clear choices: save an edited copy (then pick a format), save as an editable project, or discard changes. The original is never overwritten.

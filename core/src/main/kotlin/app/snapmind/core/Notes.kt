@@ -41,7 +41,7 @@ object NoteGenerator {
         val dates = Extractors.dates(text)
         val points = lines.filter(Extractors::isListLine).map(Extractors::stripBullet).filter { it.isNotEmpty() }
         // Automatic notes are a headline plus a short gist, never a dump of everything that was recognised.
-        val gist = lines.filter { !it.equals(heading, ignoreCase = true) && it.length >= 4 }.take(4).map { it.take(140) }
+        val gist = NoteFacts.details(lines, heading, 4)
 
         fun body(vararg sections: Pair<String, List<String>>) = sections
             .filter { it.second.isNotEmpty() }
@@ -50,7 +50,8 @@ object NoteGenerator {
         return when (category) {
             Category.SHOPPING -> NoteDraft(
                 NoteKind.SHOPPING, heading,
-                body("Product (check this)" to listOf(heading), "Prices seen" to prices.take(5), "Store" to webLinks.mapNotNull { LinkExtractor.normalizeWeb(it)?.domain }.distinct(), "Links" to webLinks),
+                body("Product (check this)" to listOf(heading), "Prices seen" to prices.take(5), "Store" to webLinks.mapNotNull { LinkExtractor.normalizeWeb(it)?.domain }.distinct(), "Links" to webLinks,
+                    "Details" to NoteFacts.fields(lines, "size", "colour", "color", "seller", "delivery", "model")),
                 items = listOf("Buy: $heading"),
             )
             Category.PROGRAMMING -> {
@@ -63,7 +64,21 @@ object NoteGenerator {
                 NoteDraft(NoteKind.TRAVEL, heading, body("Booking" to refs, "Dates" to dates, "Links" to webLinks, "Recognised text" to lines))
             }
             Category.CHATS -> NoteDraft(NoteKind.CONVERSATION, "Conversation: $heading", body("Dates" to dates, "Links" to webLinks, "Conversation" to lines))
-            Category.PAYMENTS -> NoteDraft(NoteKind.PAYMENT, heading, body("Amounts" to prices, "Dates" to dates))
+            Category.PAYMENTS -> NoteDraft(NoteKind.PAYMENT, heading, body(
+                "Status" to NoteFacts.matching(lines, "payment successful", "paid", "debited", "credited", "pending", "failed"),
+                "Recipient" to NoteFacts.fields(lines, "paid to", "payee", "merchant", "recipient"),
+                "Amounts" to prices, "Dates" to dates,
+                "Reference" to NoteFacts.fields(lines, "transaction id", "utr", "reference", "payment id"),
+            ).ifEmpty { body("Details" to gist) })
+            Category.FOOD -> NoteDraft(NoteKind.GENERAL, heading, body(
+                "Ingredients" to NoteFacts.section(lines, "ingredients", "method", "instructions", "directions", "steps"),
+                "Method" to NoteFacts.section(lines, "method", "instructions", "directions", "steps"),
+                "Details" to gist,
+            ), items = points.take(30))
+            Category.WEBSITES -> NoteDraft(NoteKind.LINK, heading, body("Links" to webLinks, "Details" to gist))
+            Category.DOCUMENTS -> NoteDraft(NoteKind.GENERAL, heading, body(
+                "Dates" to dates, "Details" to gist, "Links" to webLinks,
+            ), items = points.take(30))
             else -> {
                 // Too little text is noise, not a note.
                 if (lines.sumOf { it.length } < 20) null
