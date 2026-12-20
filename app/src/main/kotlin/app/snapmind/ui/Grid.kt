@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -162,7 +163,7 @@ private fun ShotTile(shot: Screenshot, selected: Boolean, motion: Boolean, onCli
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
             ) {
                 Icon(
-                    if (shot.favorite) Icons.Filled.Favorite else androidx.compose.material.icons.filled.FavoriteBorder,
+                    if (shot.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     if (shot.favorite) "Remove from favorites" else "Add to favorites",
                     tint = if (shot.favorite) Color(0xFFFF7590) else Color.White,
                     modifier = Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(6.dp),
