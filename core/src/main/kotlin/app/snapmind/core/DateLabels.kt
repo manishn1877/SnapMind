@@ -8,6 +8,13 @@ import java.util.Locale
 
 /** Section headings for date-grouped screenshots: Today, Yesterday, a weekday, then month and year. */
 object DateLabels {
+    /** Start of the local calendar day or year, including daylight-saving transitions. */
+    fun startOfPeriod(nowMillis: Long, year: Boolean, zone: ZoneId = ZoneId.systemDefault()): Long {
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val start = if (year) today.withDayOfYear(1) else today
+        return start.atStartOfDay(zone).toInstant().toEpochMilli()
+    }
+
     fun of(millis: Long, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String {
         val day = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
         val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
