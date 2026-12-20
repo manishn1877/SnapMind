@@ -16,7 +16,7 @@ SnapMind updates itself from this repository's **GitHub Releases**. There is no 
 6. **Install** through Android's own installer. You confirm. Android asks once to allow SnapMind to open the
    installer ("install unknown apps"). SnapMind never installs silently and does not bypass Play Protect.
 
-Optional daily check: **off by default**. It only shows a notification; it never downloads or installs.
+Optional daily check: **off by default**. Enable it in More > Updates. Available updates appear in the gallery and can also send an Android notification. Android notification permission and the App updates channel must be enabled for system notifications. Checks never download or install automatically.
 All of this needs the `INTERNET` permission, which is why SnapMind now declares it. That is the only use.
 
 ## Same app, same key
@@ -32,7 +32,7 @@ with the project key needs one uninstall. Export a backup first (Settings > Expo
 ## Publishing a release
 1. Bump `versionCode` (must increase) and `versionName` in `app/build.gradle.kts`.
 2. Add `docs/releases/vX.Y.Z.md` (the "What's new" text).
-3. Create the release with tag `vX.Y.Z` on GitHub (web page is fine). The Build workflow then uploads
+3. Push tag `vX.Y.Z` to the verified main commit. The Build workflow requires the signing secrets and successful device tests, then publishes the release with
    `SnapMind-X.Y.Z-<abi>.apk` for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `universal`, plus `SHA256SUMS.txt`.
 4. Mark it **pre-release** for tests, and leave it unmarked for a stable release.
 

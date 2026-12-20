@@ -2,6 +2,7 @@ package app.snapmind
 
 import android.app.Application
 import app.snapmind.update.UpdateWorker
+import app.snapmind.update.UpdateMonitor
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
@@ -34,6 +35,7 @@ class SnapMindApp : Application() {
         Notifications.createChannels(this)
         scope.launch { Work.ensureScheduled(this@SnapMindApp) }
         UpdateWorker.apply(this, settings.current.autoUpdateCheck)
+        scope.launch { UpdateMonitor.checkAutomatically(this@SnapMindApp, onlyIfDue = true) }
         scope.launch {
             repository.purgeOldTrash()
             if (!settings.current.filledV031 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillNotes(); settings.update { it.copy(filledV031 = true) } }

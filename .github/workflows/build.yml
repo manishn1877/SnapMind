@@ -36,6 +36,17 @@ jobs:
           KS_ALIAS: ${{ secrets.SNAPMIND_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.SNAPMIND_KEY_PASSWORD }}
         run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ -z "$KEYSTORE_B64" ] || [ -z "$KS_PASSWORD" ] || [ -z "$KS_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::A published release requires the project signing secrets. See docs/UPDATES.md."
+              exit 1
+            fi
+            VER=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+            if [ "$GITHUB_REF_NAME" != "v$VER" ] || [ ! -f "docs/releases/v$VER.md" ]; then
+              echo "::error::Tag must match versionName and have release notes."
+              exit 1
+            fi
+          fi
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/snapmind.jks"
             {
@@ -68,6 +79,10 @@ jobs:
           APK=$(ls dist/*universal.apk | head -1)
           OUT=$("$APKSIGNER" verify --print-certs "$APK")
           echo "$OUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && echo "$OUT" | grep -qi 'CN=Android Debug'; then
+            echo "::error::A debug-signed APK cannot be published."
+            exit 1
+          fi
           DIGEST=$(echo "$OUT" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
           {
             echo "### Release signing identity"
@@ -93,28 +108,17 @@ jobs:
             core/build/reports/
             app/schemas/
           if-no-files-found: ignore
-      - name: Publish GitHub release
+      - uses: actions/upload-artifact@v7
         if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Works whether the tag was pushed on its own or created by publishing a release in the web page.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            if [ -f "docs/releases/$GITHUB_REF_NAME.md" ] && [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
-              gh release edit "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
-            fi
-          else
-            notes="docs/releases/$GITHUB_REF_NAME.md"
-            [ -f "$notes" ] || notes=CHANGELOG.md
-            gh release create "$GITHUB_REF_NAME" dist/* --prerelease --title "SnapMind $GITHUB_REF_NAME (test build)" --notes-file "$notes"
-          fi
+        with:
+          name: release-apks
+          path: dist/
+          if-no-files-found: error
 
   # Only boots the emulator once the cheap job (compile, unit tests, lint) has passed,
   # so a typo fails in minutes instead of after a 20 minute emulator run.
   device:
     needs: apk
-    if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -151,3 +155,25 @@ jobs:
             smoke.png
             ui-shots/
           if-no-files-found: ignore
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [apk, device]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-apks
+          path: dist
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::error::Release already exists. Refusing to overwrite published assets."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "SnapMind $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"

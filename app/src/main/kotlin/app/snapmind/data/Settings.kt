@@ -32,6 +32,7 @@ data class Prefs(
     val includePrerelease: Boolean = false,
     val lastUpdateCheck: Long = 0,
     val notifiedVersion: String = "",
+    val availableVersion: String = "",
     val notesSort: String = "UPDATED",
     /** Keep screenshots that became watchlist entries out of the main gallery stream (they stay in the Watch album). */
     val tuckWatchShots: Boolean = true,
@@ -63,6 +64,7 @@ class Settings(context: Context) {
         includePrerelease = store.getBoolean("includePrerelease", false),
         lastUpdateCheck = store.getLong("lastUpdateCheck", 0),
         notifiedVersion = store.getString("notifiedVersion", "") ?: "",
+        availableVersion = store.getString("availableVersion", "") ?: "",
         notesSort = store.getString("notesSort", "UPDATED") ?: "UPDATED",
         tuckWatchShots = store.getBoolean("tuckWatchShots", true),
         tidiedV3 = store.getBoolean("tidiedV3", false),
@@ -84,7 +86,7 @@ class Settings(context: Context) {
             .putInt("accent", p.accent).putBoolean("compact", p.compact).putBoolean("reduceAnimations", p.reduceAnimations)
             .putFloat("confidence", p.confidenceThreshold).putBoolean("detectVocabulary", p.detectVocabulary)
             .putBoolean("autoUpdateCheck", p.autoUpdateCheck).putBoolean("includePrerelease", p.includePrerelease)
-            .putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3).putBoolean("filledV031", p.filledV031).putBoolean("askBeforeAdding", p.askBeforeAdding)
+            .putString("availableVersion", p.availableVersion).putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3).putBoolean("filledV031", p.filledV031).putBoolean("askBeforeAdding", p.askBeforeAdding)
             .apply()
         state.value = p
     }

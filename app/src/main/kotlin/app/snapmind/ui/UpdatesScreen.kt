@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import androidx.navigation.NavHostController
 import app.snapmind.update.UpdateException
 import app.snapmind.update.UpdateInfo
 import app.snapmind.update.UpdateResult
+import app.snapmind.update.UpdateMonitor
 import app.snapmind.update.UpdateWorker
 import app.snapmind.update.Updater
 import kotlinx.coroutines.CancellationException
@@ -55,12 +57,18 @@ fun UpdatesScreen(nav: NavHostController) {
     var phase by remember { mutableStateOf<Phase>(Phase.Idle) }
     var job by remember { mutableStateOf<Job?>(null) }
     var needPermission by remember { mutableStateOf(false) }
+    var notificationsAllowed by remember { mutableStateOf(UpdateMonitor.notificationsAllowed(context)) }
     val installed = Updater.installedVersion(context)
 
     // Coming back from the "install unknown apps" settings page, offer the install again.
     val owner = LocalLifecycleOwner.current
     DisposableEffect(owner) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME && needPermission && Updater.canInstall(context)) needPermission = false }
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) {
+                notificationsAllowed = UpdateMonitor.notificationsAllowed(context)
+                if (needPermission && Updater.canInstall(context)) needPermission = false
+            }
+        }
         owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
@@ -68,14 +76,23 @@ fun UpdatesScreen(nav: NavHostController) {
         job?.cancel()
         phase = Phase.Checking
         job = app.scope.launch {
-            val r = Updater.check(context, prefs.includePrerelease)
-            app.settings.update { it.copy(lastUpdateCheck = System.currentTimeMillis()) }
+            val r = UpdateMonitor.check(context, prefs.includePrerelease)
             phase = when (r) {
                 is UpdateResult.Available -> Phase.Available(r.info)
                 is UpdateResult.UpToDate -> Phase.UpToDate(r.current)
                 is UpdateResult.Failed -> Phase.Failed(r.message)
             }
         }
+    }
+
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsAllowed = UpdateMonitor.notificationsAllowed(context)
+        if (granted) app.scope.launch { UpdateMonitor.checkAutomatically(context, onlyIfDue = false) }
+    }
+    LaunchedEffect(Unit) {
+        if (UpdateMonitor.availableVersion(context, prefs) != null) check()
     }
 
     fun download(info: UpdateInfo) {
@@ -145,15 +162,35 @@ fun UpdatesScreen(nav: NavHostController) {
         item {
             ListItem(
                 headlineContent = { Text("Check automatically once a day") },
-                supportingContent = { Text("Off by default. Only shows a notification; it never downloads or installs by itself. Needs Android to allow background work.") },
-                trailingContent = { Switch(prefs.autoUpdateCheck, { on -> app.settings.update { it.copy(autoUpdateCheck = on) }; UpdateWorker.apply(context, on) }) },
+                supportingContent = { Text("Off by default. Checks GitHub and shows an in-app notice and an Android notification when an update is found. Downloads and installs need your approval.") },
+                trailingContent = { Switch(prefs.autoUpdateCheck, { on ->
+                    app.settings.update { it.copy(autoUpdateCheck = on) }
+                    UpdateWorker.apply(context, on)
+                    if (on) {
+                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                        ) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        else app.scope.launch { UpdateMonitor.checkAutomatically(context, onlyIfDue = false) }
+                    }
+                }) },
             )
+        }
+        if (prefs.autoUpdateCheck && !notificationsAllowed) {
+            item {
+                OutlinedButton(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    onClick = {
+                        startSafely(context, android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                    },
+                ) { Text("Enable update notifications in Android settings") }
+            }
         }
         item {
             ListItem(
                 headlineContent = { Text("Include pre-releases") },
                 supportingContent = { Text("Test builds may be less stable.") },
-                trailingContent = { Switch(prefs.includePrerelease, { on -> app.settings.update { it.copy(includePrerelease = on) } }) },
+                trailingContent = { Switch(prefs.includePrerelease, { on -> app.settings.update { it.copy(includePrerelease = on, availableVersion = "", lastUpdateCheck = 0) } }) },
             )
         }
         item { ListItem(headlineContent = { Text("Delete downloaded updates") }, supportingContent = { Text("Frees the space used by update files.") }, modifier = Modifier.padding(0.dp).let { it }, trailingContent = {
