@@ -1,0 +1,70 @@
+package app.snapmind
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.navigation.compose.rememberNavController
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.snapmind.data.Screenshot
+import app.snapmind.data.Suggestion
+import app.snapmind.editor.Tool
+import app.snapmind.ui.DiscoveryInbox
+import app.snapmind.ui.ToolDock
+import app.snapmind.ui.ToolGroup
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class ScreensTest {
+    @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+    private val app get() = ui.activity.applicationContext as SnapMindApp
+
+    /** Saved so CI can attach real pictures of the screens to the run. */
+    private fun capture(name: String) {
+        val dir = File(ui.activity.getExternalFilesDir(null), "ui-shots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { ui.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test fun toolDockSwitchesGroupsAndShowsOnlyThatGroupsTools() {
+        var group = ToolGroup.MARKUP
+        var tool = Tool.PEN
+        ui.setContent {
+            ToolDock(group, tool, 0, { group = it }, { tool = it }, {}, {}, {}, {}, {}, false)
+        }
+        ui.onNodeWithText("Highlight").assertExists()
+        ui.onAllNodesWithText("Blur").assertCountEquals(0)
+        capture("editor-markup")
+        ui.onNodeWithText("Privacy").performClick()
+        assertEquals(ToolGroup.PRIVACY, group)
+        ui.onNodeWithText("Create").performClick()
+        assertEquals(ToolGroup.CREATE, group)
+    }
+
+    @Test fun discoveryCardFilesTheTitleUnderTheChosenCategory() {
+        val repo = app.repository
+        val shotId = runBlocking { repo.shots.insert(Screenshot(uri = "content://ui/1", displayName = "ui_1.png", sizeBytes = 1, dateAdded = 1000)) }
+        runBlocking { repo.misc.suggest(Suggestion(screenshotId = shotId, type = "TITLE", label = "Squid Game UI Probe", kind = "TV", confidence = 0.7, reason = "ASK")) }
+        val items = runBlocking { repo.discoveries().first().filter { it.screenshotId == shotId } }
+        ui.setContent { DiscoveryInbox(rememberNavController(), items) }
+        ui.onNodeWithText("Squid Game UI Probe").assertExists()
+        capture("discoveries-inbox")
+        // The first match is the drop target at the top, the last is the card's own button.
+        ui.onAllNodesWithText("TV").onLast().performClick()
+        ui.waitUntil(8_000) { runBlocking { repo.watch.all().any { it.title == "Squid Game UI Probe" } } }
+        assertEquals("TV", runBlocking { repo.watch.all().single { it.title == "Squid Game UI Probe" }.kind })
+        assertTrue(runBlocking { repo.discoveries().first().none { it.screenshotId == shotId } })
+    }
+}

@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.snapmind.core.Category
+import app.snapmind.core.DateLabels
 import app.snapmind.core.PerceptualHash
 import app.snapmind.data.Screenshot
 import kotlinx.coroutines.Dispatchers
@@ -93,10 +94,10 @@ fun GalleryScreen(nav: NavHostController) {
     val watchCount = remember(all) { all.count { AutoNotePolicy.isWatch(Category.from(it.category)) } }
     val shown = remember(all, filter, sort, range, folder, query, textMatches, tuck) {
         val cutoff = when (range) {
-            "DAY" -> System.currentTimeMillis() - 86_400_000L
+            "DAY" -> DateLabels.startOfPeriod(System.currentTimeMillis(), false)
             "WEEK" -> System.currentTimeMillis() - 7 * 86_400_000L
             "MONTH" -> System.currentTimeMillis() - 30 * 86_400_000L
-            "YEAR" -> System.currentTimeMillis() - 365 * 86_400_000L
+            "YEAR" -> DateLabels.startOfPeriod(System.currentTimeMillis(), true)
             else -> 0L
         }
         val base = all.filter { (cutoff == 0L || it.dateAdded >= cutoff) && (folder == null || it.relativePath.trimEnd('/').substringAfterLast('/') == folder) && (query.trim().length < 2 || it.id in textMatches || it.displayName.contains(query.trim(), true)) }
@@ -129,6 +130,24 @@ fun GalleryScreen(nav: NavHostController) {
             grouped = dated,
             header = {
                 Column {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Gallery", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text("${shown.size} of ${all.size} screenshots",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                    if (filter != "ALL" || range != "ANY" || folder != null || query.isNotBlank()) {
+                        TextButton(onClick = {
+                            filter = "ALL"; range = "ANY"; folder = null; query = ""; searching = false
+                        }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Clear filters") }
+                    }
                     if (access != MediaAccess.FULL) Card(Modifier.fillMaxWidth().padding(12.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
