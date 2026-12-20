@@ -23,6 +23,7 @@ import app.snapmind.data.OcrState
 import app.snapmind.processing.Library
 import app.snapmind.processing.MediaAccess
 import app.snapmind.processing.Work
+import app.snapmind.update.UpdateMonitor
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -130,6 +131,18 @@ fun GalleryScreen(nav: NavHostController) {
             grouped = dated,
             header = {
                 Column {
+                    val update = UpdateMonitor.availableVersion(context, prefs)
+                    if (update != null) {
+                        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("SnapMind $update is available", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+                                    Text("Read what changed and choose when to install.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                                }
+                                OutlinedButton(onClick = { nav.navigate("updates") }) { Text("Review") }
+                            }
+                        }
+                    }
                     androidx.compose.material3.Surface(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),

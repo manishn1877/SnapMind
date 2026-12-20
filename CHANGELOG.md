@@ -1,3 +1,8 @@
+## 0.3.5
+
+- Add in-app update notices and improve optional Android update notifications.
+- Require signed, tested builds before publishing releases.
+
 # Changelog
 
 ## 0.3.4 (9 December 2026)
