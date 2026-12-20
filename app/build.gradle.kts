@@ -9,7 +9,9 @@ plugins {
 
 android {
     namespace = "app.snapmind"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "app.snapmind"
