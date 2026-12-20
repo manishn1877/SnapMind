@@ -41,7 +41,7 @@ object NoteGenerator {
         val dates = Extractors.dates(text)
         val points = lines.filter(Extractors::isListLine).map(Extractors::stripBullet).filter { it.isNotEmpty() }
         // Automatic notes are a headline plus a short gist, never a dump of everything that was recognised.
-        val gist = NoteFacts.details(lines, heading, 8)
+        val gist = NoteFacts.details(lines, heading, 4)
 
         fun body(vararg sections: Pair<String, List<String>>) = sections
             .filter { it.second.isNotEmpty() }
