@@ -1,6 +1,7 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
@@ -8,7 +9,7 @@ plugins {
 
 android {
     namespace = "app.snapmind"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.snapmind"
@@ -53,16 +54,19 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-        freeCompilerArgs += listOf(
+    buildFeatures { compose = true }
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        freeCompilerArgs.addAll(
             "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
             "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
             "-opt-in=androidx.compose.foundation.layout.ExperimentalLayoutApi",
         )
     }
-    buildFeatures { compose = true }
-    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
 }
 
 // The Room plugin gives each variant its own output, so parallel KSP tasks cannot corrupt the schema.
