@@ -26,7 +26,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Install compile SDK
-        run: sdkmanager 'platforms;android-37'
+        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
       - uses: gradle/actions/setup-gradle@v6
       - name: Release signing key
         env:
@@ -123,7 +123,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Install compile SDK
-        run: sdkmanager 'platforms;android-37'
+        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37"
       - uses: gradle/actions/setup-gradle@v6
       - name: Enable KVM
         run: |
