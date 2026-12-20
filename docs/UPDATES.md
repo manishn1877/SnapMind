@@ -32,7 +32,7 @@ with the project key needs one uninstall. Export a backup first (Settings > Expo
 ## Publishing a release
 1. Bump `versionCode` (must increase) and `versionName` in `app/build.gradle.kts`.
 2. Add `docs/releases/vX.Y.Z.md` (the "What's new" text).
-3. Push tag `vX.Y.Z` to the verified main commit. The Build workflow requires the signing secrets and successful device tests, then publishes the release with
+3. Set `.github/release-version` to the new version and merge to main. The Build workflow requires the signing secrets and successful device tests, then creates the matching tag and publishes the release with
    `SnapMind-X.Y.Z-<abi>.apk` for `arm64-v8a`, `armeabi-v7a`, `x86_64` and `universal`, plus `SHA256SUMS.txt`.
 4. Mark it **pre-release** for tests, and leave it unmarked for a stable release.
 

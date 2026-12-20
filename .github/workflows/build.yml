@@ -17,10 +17,27 @@ concurrency:
 
 jobs:
   apk:
+    outputs:
+      publish: ${{ steps.release_plan.outputs.publish }}
+      tag: ${{ steps.release_plan.outputs.tag }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - name: Determine release request
+        id: release_plan
+        run: |
+          VER=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          TAG="v$VER"
+          publish=false
+          if [ "$GITHUB_REF" = "refs/tags/$TAG" ]; then
+            publish=true
+          elif [ "$GITHUB_REF" = "refs/heads/main" ] && [ -f .github/release-version ] && [ "$(cat .github/release-version)" = "$VER" ]; then
+            refs=$(git ls-remote --tags origin "refs/tags/$TAG")
+            if [ -z "$refs" ]; then publish=true; fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -31,18 +48,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Release signing key
         env:
+          PUBLISH_RELEASE: ${{ steps.release_plan.outputs.publish }}
           KEYSTORE_B64: ${{ secrets.SNAPMIND_KEYSTORE_B64 }}
           KS_PASSWORD: ${{ secrets.SNAPMIND_KEYSTORE_PASSWORD }}
           KS_ALIAS: ${{ secrets.SNAPMIND_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.SNAPMIND_KEY_PASSWORD }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
+          if [ "$PUBLISH_RELEASE" = true ]; then
             if [ -z "$KEYSTORE_B64" ] || [ -z "$KS_PASSWORD" ] || [ -z "$KS_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
               echo "::error::A published release requires the project signing secrets. See docs/UPDATES.md."
               exit 1
             fi
             VER=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-            if [ "$GITHUB_REF_NAME" != "v$VER" ] || [ ! -f "docs/releases/v$VER.md" ]; then
+            if { [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; } || [ ! -f "docs/releases/v$VER.md" ]; then
               echo "::error::Tag must match versionName and have release notes."
               exit 1
             fi
@@ -74,12 +92,14 @@ jobs:
           done
           cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l
       - name: Record signing identity
+        env:
+          PUBLISH_RELEASE: ${{ steps.release_plan.outputs.publish }}
         run: |
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           APK=$(ls dist/*universal.apk | head -1)
           OUT=$("$APKSIGNER" verify --print-certs "$APK")
           echo "$OUT"
-          if [ "$GITHUB_REF_TYPE" = tag ] && echo "$OUT" | grep -qi 'CN=Android Debug'; then
+          if [ "$PUBLISH_RELEASE" = true ] && echo "$OUT" | grep -qi 'CN=Android Debug'; then
             echo "::error::A debug-signed APK cannot be published."
             exit 1
           fi
@@ -109,7 +129,7 @@ jobs:
             app/schemas/
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: steps.release_plan.outputs.publish == 'true'
         with:
           name: release-apks
           path: dist/
@@ -157,7 +177,7 @@ jobs:
           if-no-files-found: ignore
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.apk.outputs.publish == 'true'
     needs: [apk, device]
     runs-on: ubuntu-latest
     permissions:
@@ -171,9 +191,10 @@ jobs:
       - name: Publish verified release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.apk.outputs.tag }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "::error::Release already exists. Refusing to overwrite published assets."
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "SnapMind $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+          gh release create "$RELEASE_TAG" dist/* --target "$GITHUB_SHA" --title "SnapMind $RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"
