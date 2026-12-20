@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
@@ -103,15 +104,15 @@ fun ShotGrid(
     val min = when (prefs.gridColumns) { 2 -> 160; 3 -> 110; 4 -> 84; else -> 68 }
     Column(modifier) {
         androidx.compose.animation.AnimatedVisibility(chosen.isNotEmpty()) { SelectionBar(chosen, removeFromCollection) { selected = emptySet() } }
-        header?.invoke()
-        if (shots.isEmpty()) Empty(emptyMessage)
-        else LazyVerticalGrid(
+        LazyVerticalGrid(
             columns = GridCells.Adaptive(min.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (header != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
+            if (shots.isEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Empty(emptyMessage) }
             sections.forEach { (label, list) ->
                 if (label.isNotEmpty()) item(key = "h$label", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 4.dp))
@@ -140,11 +141,35 @@ fun ShotGrid(
 private fun ShotTile(shot: Screenshot, selected: Boolean, motion: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val scale by androidx.compose.animation.core.animateFloatAsState(if (selected) 0.9f else 1f, androidx.compose.animation.core.tween(if (motion) 150 else 0), label = "tile")
     Box(
-        modifier.aspectRatio(0.7f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(10.dp))
+        modifier.aspectRatio(0.7f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(14.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select"),
     ) {
         Thumbnail(shot, Modifier.fillMaxSize())
-        if (shot.favorite) Icon(Icons.Filled.Favorite, "Favorite", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        if (!selected) {
+            val context = LocalContext.current
+            val app = context.app
+            IconButton(
+                onClick = {
+                    app.scope.launch {
+                        try {
+                            app.repository.shots.setFavorite(listOf(shot.id), !shot.favorite)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            toast(context, "Could not update favorite")
+                        }
+                    }
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+            ) {
+                Icon(
+                    if (shot.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    if (shot.favorite) "Remove from favorites" else "Add to favorites",
+                    tint = if (shot.favorite) Color(0xFFFF7590) else Color.White,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(6.dp),
+                )
+            }
+        }
         androidx.compose.animation.AnimatedVisibility(selected, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))) {
                 Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.padding(6.dp))

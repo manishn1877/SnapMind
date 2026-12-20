@@ -268,7 +268,7 @@ enum class ToolGroup(val label: String, val tools: List<Tool>) {
 
 /** Four groups; the chosen group opens one compact row of its tools. Nothing else is on screen. */
 @Composable
-private fun ToolDock(
+internal fun ToolDock(
     group: ToolGroup, tool: Tool, ink: Int, onGroup: (ToolGroup) -> Unit, onTool: (Tool) -> Unit, onInk: (Int) -> Unit,
     onAutoCrop: () -> Unit, onCoverSensitive: () -> Unit, onClear: () -> Unit, onCreateHelp: () -> Unit, hasEdits: Boolean,
 ) {
