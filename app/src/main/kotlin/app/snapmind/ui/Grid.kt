@@ -103,15 +103,15 @@ fun ShotGrid(
     val min = when (prefs.gridColumns) { 2 -> 160; 3 -> 110; 4 -> 84; else -> 68 }
     Column(modifier) {
         androidx.compose.animation.AnimatedVisibility(chosen.isNotEmpty()) { SelectionBar(chosen, removeFromCollection) { selected = emptySet() } }
-        header?.invoke()
-        if (shots.isEmpty()) Empty(emptyMessage)
-        else LazyVerticalGrid(
+        LazyVerticalGrid(
             columns = GridCells.Adaptive(min.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 8.dp, bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
+            if (header != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
+            if (shots.isEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Empty(emptyMessage) }
             sections.forEach { (label, list) ->
                 if (label.isNotEmpty()) item(key = "h$label", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 4.dp))
@@ -140,7 +140,7 @@ fun ShotGrid(
 private fun ShotTile(shot: Screenshot, selected: Boolean, motion: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier) {
     val scale by androidx.compose.animation.core.animateFloatAsState(if (selected) 0.9f else 1f, androidx.compose.animation.core.tween(if (motion) 150 else 0), label = "tile")
     Box(
-        modifier.aspectRatio(0.7f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(10.dp))
+        modifier.aspectRatio(0.7f).graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(14.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select"),
     ) {
         Thumbnail(shot, Modifier.fillMaxSize())

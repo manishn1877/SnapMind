@@ -129,6 +129,24 @@ fun GalleryScreen(nav: NavHostController) {
             grouped = dated,
             header = {
                 Column {
+                    androidx.compose.material3.Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Gallery", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer)
+                            Text("${shown.size} of ${all.size} screenshots",
+                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                    if (filter != "ALL" || range != "ANY" || folder != null || query.isNotBlank()) {
+                        TextButton(onClick = {
+                            filter = "ALL"; range = "ANY"; folder = null; query = ""; searching = false
+                        }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Clear filters") }
+                    }
                     if (access != MediaAccess.FULL) Card(Modifier.fillMaxWidth().padding(12.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
