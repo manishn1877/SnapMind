@@ -144,7 +144,31 @@ private fun ShotTile(shot: Screenshot, selected: Boolean, motion: Boolean, onCli
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Select"),
     ) {
         Thumbnail(shot, Modifier.fillMaxSize())
-        if (shot.favorite) Icon(Icons.Filled.Favorite, "Favorite", tint = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+        if (!selected) {
+            val context = LocalContext.current
+            val app = context.app
+            IconButton(
+                onClick = {
+                    app.scope.launch {
+                        try {
+                            app.repository.shots.setFavorite(listOf(shot.id), !shot.favorite)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            toast(context, "Could not update favorite")
+                        }
+                    }
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+            ) {
+                Icon(
+                    if (shot.favorite) Icons.Filled.Favorite else androidx.compose.material.icons.filled.FavoriteBorder,
+                    if (shot.favorite) "Remove from favorites" else "Add to favorites",
+                    tint = if (shot.favorite) Color(0xFFFF7590) else Color.White,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(6.dp),
+                )
+            }
+        }
         androidx.compose.animation.AnimatedVisibility(selected, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))) {
                 Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.padding(6.dp))
