@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.snapmind.core.Category
+import app.snapmind.core.DateLabels
 import app.snapmind.core.PerceptualHash
 import app.snapmind.data.Screenshot
 import kotlinx.coroutines.Dispatchers
@@ -93,10 +94,10 @@ fun GalleryScreen(nav: NavHostController) {
     val watchCount = remember(all) { all.count { AutoNotePolicy.isWatch(Category.from(it.category)) } }
     val shown = remember(all, filter, sort, range, folder, query, textMatches, tuck) {
         val cutoff = when (range) {
-            "DAY" -> app.snapmind.core.DateLabels.startOfPeriod(System.currentTimeMillis(), false)
+            "DAY" -> DateLabels.startOfPeriod(System.currentTimeMillis(), false)
             "WEEK" -> System.currentTimeMillis() - 7 * 86_400_000L
             "MONTH" -> System.currentTimeMillis() - 30 * 86_400_000L
-            "YEAR" -> app.snapmind.core.DateLabels.startOfPeriod(System.currentTimeMillis(), true)
+            "YEAR" -> DateLabels.startOfPeriod(System.currentTimeMillis(), true)
             else -> 0L
         }
         val base = all.filter { (cutoff == 0L || it.dateAdded >= cutoff) && (folder == null || it.relativePath.trimEnd('/').substringAfterLast('/') == folder) && (query.trim().length < 2 || it.id in textMatches || it.displayName.contains(query.trim(), true)) }
