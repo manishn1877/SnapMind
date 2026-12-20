@@ -2,6 +2,11 @@ package app.snapmind.processing
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
+import android.media.ExifInterface
+import app.snapmind.core.OcrTiles
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -39,6 +44,17 @@ class Ocr : AutoCloseable {
     suspend fun read(context: Context, uri: Uri): Recognition {
         val bitmap = Images.decode(context, uri, MAX_SIDE)
         val hash = Images.dHash(bitmap)
+        val (width, height) = Images.bounds(context, uri)
+        if (height.toLong() > width.toLong() * 3) {
+            bitmap.recycle()
+            val tiled = readTiled(context, uri, width, height)
+            if (tiled != null) return Recognition(tiled, hash)
+            return readScaled(Images.decode(context, uri, MAX_SIDE), hash)
+        }
+        return readScaled(bitmap, hash)
+    }
+
+    private suspend fun readScaled(bitmap: Bitmap, hash: Long): Recognition {
         val lines = mutableListOf<TextLine>()
         // Long screenshots are read in overlapping slices so small text is not lost to downscaling.
         var top = 0
@@ -58,6 +74,58 @@ class Ocr : AutoCloseable {
             top += SLICE - OVERLAP
         }
         return Recognition(lines.sortedWith(compareBy<TextLine> { it.top }.thenBy { it.left }), hash)
+    }
+
+    /** Decode long, upright screenshots in strips at their original width when possible. */
+    @Suppress("DEPRECATION")
+    private suspend fun readTiled(context: Context, uri: Uri, width: Int, height: Int): List<TextLine>? {
+        val resolver = context.contentResolver
+        val orientation = try {
+            resolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            } ?: return null
+        } catch (_: java.io.IOException) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        if (orientation != ExifInterface.ORIENTATION_NORMAL && orientation != ExifInterface.ORIENTATION_UNDEFINED) return null
+        val sample = OcrTiles.sampleFor(width)
+        val stream = resolver.openInputStream(uri) ?: return null
+        return stream.use {
+            val decoder = try {
+                BitmapRegionDecoder.newInstance(it, false)
+            } catch (_: java.io.IOException) {
+                null
+            } ?: return@use null
+            try {
+                val lines = mutableListOf<TextLine>()
+                for (tile in OcrTiles.plan(height, sample)) {
+                    val strip = try {
+                        decoder.decodeRegion(Rect(0, tile.top, width, tile.bottom), BitmapFactory.Options().apply {
+                            inSampleSize = sample
+                            inPreferredConfig = Bitmap.Config.ARGB_8888
+                        })
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    } ?: return@use null
+                    try {
+                        val sy = (tile.bottom - tile.top).toFloat() / strip.height
+                        val sx = width.toFloat() / strip.width
+                        process(strip).forEach { (text, box) ->
+                            val centre = tile.top + (box[1] + box[3]) * sy / 2
+                            if (centre >= tile.keepFrom && centre < tile.keepUntil) {
+                                lines += TextLine(text, box[0] * sx / width, (tile.top + box[1] * sy) / height,
+                                    box[2] * sx / width, (tile.top + box[3] * sy) / height)
+                            }
+                        }
+                    } finally {
+                        strip.recycle()
+                    }
+                }
+                lines.sortedWith(compareBy<TextLine> { it.top }.thenBy { it.left })
+            } finally {
+                decoder.recycle()
+            }
+        }
     }
 
     private suspend fun process(bitmap: Bitmap): List<Pair<String, IntArray>> = suspendCoroutine { cont ->
