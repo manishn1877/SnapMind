@@ -63,3 +63,10 @@ watchlist and vocabulary screens, floating bubble and updater.
 core tests, debug and release builds, lint, 40 emulator tests (Android 14, 0 failed) and the release smoke
 test passed. The 80 core tests also pass locally. arm64 APK: 17.7 MB (v0.3.5: 15.3 MB). Not tested:
 physical phone, TalkBack, font scaling, tablets, read-aloud, Chinese/Japanese/Korean recognition.
+
+## 0.3.6 round
+
+Added: comment-answer detection on the phone, topic tabs in Notes, two-sentence automatic notes, optional AI
+reading with the user's key, less clutter in the gallery. Verified by 89 core tests, lint, and emulator tests
+including a stand-in AI service. Not verified: a physical phone, real Instagram or YouTube screenshots, a real
+AI service and key. Comment detection handles English questions only.

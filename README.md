@@ -31,6 +31,14 @@ on the device and turns them into searchable text, links, notes and watchlists.
 
 [FEATURES.md](FEATURES.md) says which of these are tested, which are only built, and what is missing.
 
+## Screens
+
+Taken by CI on an Android 14 emulator with made-up test data.
+
+| Topic notes | Reading view | AI reading (off by default) |
+|---|---|---|
+| <img src="docs/screenshots/notes-movies.png" width="220" alt="Movies tab with a two-sentence note"> | <img src="docs/screenshots/reader.png" width="220" alt="Reading view"> | <img src="docs/screenshots/ai-reading.png" width="220" alt="AI reading settings"> |
+
 ## Install
 
 * Latest: [**Releases**](https://github.com/manishn1877/SnapMind/releases). Pick `SnapMind-<version>-arm64-v8a.apk` for most phones.
