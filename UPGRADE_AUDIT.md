@@ -56,3 +56,10 @@ watchlist and vocabulary screens, floating bubble and updater.
 4. Spaced repetition for vocabulary.
 5. An on-device embedding model for semantic search, after choosing one by size and licence.
 6. Visual redesign, once the screens it would reorganise are stable.
+
+## Verification of this branch
+
+[Actions run 53104391672](https://github.com/manishn1877/SnapMind/actions/runs/53104391672) on commit `aa91ebd`:
+core tests, debug and release builds, lint, 40 emulator tests (Android 14, 0 failed) and the release smoke
+test passed. The 80 core tests also pass locally. arm64 APK: 17.7 MB (v0.3.5: 15.3 MB). Not tested:
+physical phone, TalkBack, font scaling, tablets, read-aloud, Chinese/Japanese/Korean recognition.
