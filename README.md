@@ -74,12 +74,6 @@ docs/   repository audit, third-party licences, release notes
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
 [Reference audit](docs/REPOSITORY_AUDIT.md) · [Third-party licences](docs/THIRD_PARTY.md)
 
-## Acknowledgements
-
-Feature ideas were informed by [SnapCrop](https://github.com/SysAdminDoc/SnapCrop),
-[PixelScreenshots](https://github.com/AKS-Labs/PixelScreenshots) and
-[Shots Studio](https://github.com/AnsahMohammad/shots-studio). No code was copied from them, and
-SnapMind is not a fork of, or affiliated with, any of them.
 
 ## Licence
 
