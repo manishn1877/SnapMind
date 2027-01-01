@@ -51,6 +51,10 @@ data class OcrResult(
     val processedAt: Long,
 )
 
+/** The user's fix of the recognised text. Kept apart from [OcrResult] so reading a screenshot again never undoes it. */
+@Entity(tableName = "text_correction", foreignKeys = [ForeignKey(entity = Screenshot::class, parentColumns = ["id"], childColumns = ["screenshotId"], onDelete = ForeignKey.CASCADE)])
+data class TextCorrection(@PrimaryKey val screenshotId: Long, val text: String, val updatedAt: Long)
+
 @Fts4(tokenizer = FtsOptions.TOKENIZER_UNICODE61)
 @Entity(tableName = "search_doc")
 data class SearchDoc(

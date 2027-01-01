@@ -32,6 +32,7 @@ import app.snapmind.editor.Tool
 import app.snapmind.processing.Library
 import app.snapmind.processing.MediaAccess
 import app.snapmind.processing.Ocr
+import app.snapmind.processing.OcrScript
 import app.snapmind.ui.MainActivity
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -57,6 +58,11 @@ class DeviceTest {
         val result = Ocr().use { it.read(context, image("ocr.png", "Death Note", "Demon Slayer")) }
         assertTrue(result.text, result.text.contains("Death Note"))
         assertTrue(result.text, result.text.contains("Demon Slayer"))
+    }
+
+    @Test fun readsHindiWithTheDevanagariModel() = runBlocking {
+        val result = Ocr(OcrScript.DEVANAGARI).use { it.read(context, image("hi.png", "नमस्ते भारत")) }
+        assertTrue(result.text, result.text.contains("भारत"))
     }
 
     @Test(expected = IOException::class)

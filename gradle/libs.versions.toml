@@ -26,6 +26,10 @@ work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work"
 work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 coil-compose = { module = "io.coil-kt:coil-compose", version = "2.7.0" }
 mlkit-text = { module = "com.google.mlkit:text-recognition", version = "16.0.1" }
+mlkit-text-chinese = { module = "com.google.mlkit:text-recognition-chinese", version = "16.0.1" }
+mlkit-text-devanagari = { module = "com.google.mlkit:text-recognition-devanagari", version = "16.0.1" }
+mlkit-text-japanese = { module = "com.google.mlkit:text-recognition-japanese", version = "16.0.1" }
+mlkit-text-korean = { module = "com.google.mlkit:text-recognition-korean", version = "16.0.1" }
 junit = { module = "junit:junit", version = "4.13.2" }
 androidx-test-runner = { module = "androidx.test:runner", version = "1.6.2" }
 androidx-test-rules = { module = "androidx.test:rules", version = "1.6.1" }

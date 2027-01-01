@@ -39,6 +39,8 @@ data class Prefs(
     val tidiedV3: Boolean = false,
     val filledV031: Boolean = false,
     val askBeforeAdding: Boolean = false,
+    /** Name of an [app.snapmind.processing.OcrScript]. */
+    val ocrScript: String = "LATIN",
 )
 
 class Settings(context: Context) {
@@ -70,6 +72,7 @@ class Settings(context: Context) {
         tidiedV3 = store.getBoolean("tidiedV3", false),
         filledV031 = store.getBoolean("filledV031", false),
         askBeforeAdding = store.getBoolean("askBeforeAdding", false),
+        ocrScript = store.getString("ocrScript", "LATIN") ?: "LATIN",
     )
 
     @Synchronized
@@ -87,6 +90,7 @@ class Settings(context: Context) {
             .putFloat("confidence", p.confidenceThreshold).putBoolean("detectVocabulary", p.detectVocabulary)
             .putBoolean("autoUpdateCheck", p.autoUpdateCheck).putBoolean("includePrerelease", p.includePrerelease)
             .putString("availableVersion", p.availableVersion).putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3).putBoolean("filledV031", p.filledV031).putBoolean("askBeforeAdding", p.askBeforeAdding)
+            .putString("ocrScript", p.ocrScript)
             .apply()
         state.value = p
     }

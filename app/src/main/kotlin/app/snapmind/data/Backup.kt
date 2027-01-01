@@ -34,6 +34,7 @@ class Backup(private val repo: Repository) {
                     .put("favorite", s.favorite).put("hidden", s.hidden)
                     .put("category", s.category).put("categoryManual", s.categoryManual)
             })
+            .put("textCorrections", array(repo.shots.textCorrections()) { JSONObject().put("shot", it.screenshotId).put("text", it.text).put("at", it.updatedAt) })
             .put("tags", array(repo.organize.manualTags()) { JSONObject().put("shot", it.screenshotId).put("name", tags[it.tagId]) })
             .put("collections", array(repo.organize.collections()) { c ->
                 JSONObject().put("id", c.id).put("name", c.name).put("color", c.color).put("emoji", c.emoji)
@@ -73,6 +74,7 @@ class Backup(private val repo: Repository) {
             .put("savedLinks", array(repo.links.savedAll()) { l ->
                 JSONObject().put("url", l.url).put("key", l.dedupeKey).put("title", l.title).put("description", l.description)
                     .put("domain", l.domain).put("category", l.category).put("source", l.source).put("created", l.createdAt)
+                    .put("shot", l.screenshotId ?: JSONObject.NULL).put("note", l.noteId ?: JSONObject.NULL)
             })
             .put("corrections", array(repo.misc.corrections()) { JSONObject().put("key", it.key).put("category", it.category).put("at", it.updatedAt) })
             .put("titleSources", array(repo.watch.attachments()) { JSONObject().put("title", it.titleId).put("shot", it.screenshotId) })
@@ -84,6 +86,7 @@ class Backup(private val repo: Repository) {
             })
             .put("reminders", array(repo.misc.allReminders()) { r ->
                 JSONObject().put("title", r.title).put("due", r.dueAt).put("done", r.done)
+                    .put("shot", r.screenshotId ?: JSONObject.NULL).put("note", r.noteId ?: JSONObject.NULL).put("media", r.titleId ?: JSONObject.NULL)
             })
             .toString()
     }
@@ -107,6 +110,14 @@ class Backup(private val repo: Repository) {
                         categoryManual = here.categoryManual || o.optBoolean("categoryManual"),
                     ),
                 )
+            }
+            root.objects("textCorrections").forEach { o ->
+                val s = shotIds[o.getLong("shot")] ?: return@forEach
+                // A fix already made on this device wins.
+                if (repo.shots.correction(s) == null) {
+                    repo.shots.putCorrectedText(TextCorrection(s, o.getString("text"), o.getLong("at")))
+                    repo.reindex(s)
+                }
             }
             root.objects("tags").forEach { o -> shotIds[o.getLong("shot")]?.let { repo.addTag(it, o.getString("name")) } }
 
@@ -203,7 +214,8 @@ class Backup(private val repo: Repository) {
             }
             root.objects("savedLinks").forEach { o ->
                 repo.links.insertSaved(SavedLink(url = o.getString("url"), dedupeKey = o.getString("key"), title = o.optString("title"), description = o.optString("description"),
-                    domain = o.optString("domain"), category = o.optString("category"), source = o.optString("source", "IMPORTED"), createdAt = o.getLong("created")))
+                    domain = o.optString("domain"), category = o.optString("category"), source = o.optString("source", "IMPORTED"), createdAt = o.getLong("created"),
+                    screenshotId = o.longOrNull("shot")?.let { shotIds[it] }, noteId = o.longOrNull("note")?.let { noteIds[it] }))
             }
             root.objects("corrections").forEach { o -> repo.misc.putCorrection(CorrectionRow(o.getString("key"), o.getString("category"), o.getLong("at"))) }
             root.objects("links").forEach { o ->
@@ -214,7 +226,9 @@ class Backup(private val repo: Repository) {
             root.objects("reminders").forEach { o ->
                 val title = o.getString("title")
                 val due = o.getLong("due")
-                if (repo.misc.allReminders().none { it.title == title && it.dueAt == due }) repo.misc.insert(Reminder(title = title, dueAt = due, done = o.getBoolean("done")))
+                if (repo.misc.allReminders().none { it.title == title && it.dueAt == due })
+                    repo.misc.insert(Reminder(title = title, dueAt = due, done = o.getBoolean("done"),
+                    screenshotId = o.longOrNull("shot")?.let { shotIds[it] }, noteId = o.longOrNull("note")?.let { noteIds[it] }, titleId = o.longOrNull("media")?.let { titleIds[it] }))
             }
             "Restored: $titlesAdded new title(s), $notesAdded new note(s), ${shotIds.size} screenshot(s) matched"
         }

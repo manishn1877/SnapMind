@@ -57,6 +57,27 @@ interface ShotDao {
     @Query("DELETE FROM search_doc") suspend fun clearDocs()
     @Insert suspend fun insertDoc(d: SearchDoc)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putCorrectedText(c: TextCorrection)
+    @Query("SELECT * FROM text_correction WHERE screenshotId = :id") suspend fun correction(id: Long): TextCorrection?
+    @Query("SELECT * FROM text_correction WHERE screenshotId = :id") fun observeCorrection(id: Long): Flow<TextCorrection?>
+    @Query("SELECT * FROM text_correction") suspend fun textCorrections(): List<TextCorrection>
+    @Query("DELETE FROM text_correction WHERE screenshotId = :id") suspend fun deleteCorrectedText(id: Long)
+    @Query("UPDATE screenshot SET ocrState = 0, ocrAttempts = 0, ocrError = NULL WHERE id = :id") suspend fun requeueOne(id: Long)
+
+    /** Substring search, for scripts the full-text index cannot split into words. Unused arguments are empty. */
+    @Query(
+        """SELECT screenshot.* FROM screenshot JOIN search_doc ON search_doc.rowid = screenshot.id
+           WHERE screenshot.hidden = 0 AND screenshot.missing = 0
+           AND (search_doc.body || ' ' || search_doc.tags || ' ' || search_doc.fileName) LIKE '%' || :a || '%'
+           AND (search_doc.body || ' ' || search_doc.tags || ' ' || search_doc.fileName) LIKE '%' || :b || '%'
+           AND (search_doc.body || ' ' || search_doc.tags || ' ' || search_doc.fileName) LIKE '%' || :c || '%'
+           AND (:category IS NULL OR screenshot.category = :category)
+           AND screenshot.dateAdded >= :from AND screenshot.dateAdded < :to
+           AND (:favorites = 0 OR screenshot.favorite = 1)
+           ORDER BY screenshot.dateAdded DESC LIMIT 500""",
+    )
+    suspend fun searchSubstring(a: String, b: String, c: String, category: String?, from: Long, to: Long, favorites: Boolean): List<Screenshot>
+
     @Query("SELECT * FROM edit_project WHERE screenshotId = :id") suspend fun project(id: Long): EditProject?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putProject(p: EditProject)
 }

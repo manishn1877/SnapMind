@@ -7,16 +7,16 @@
 **Free, offline-first screenshot intelligence manager for Android.** SnapMind reads your screenshots
 on the device and turns them into searchable text, links, notes and watchlists.
 
-> **Early test build (0.1.0).** It builds, its 46 unit tests and 18 emulator tests pass, and the
-> release APK passes a smoke test on an Android 14 emulator. It has **not been tried on a physical
-> phone**, and many features have no automated test. See [TASKS.md](TASKS.md).
+> **Early test build.** Unit and emulator tests run in [GitHub Actions](https://github.com/manishn1877/SnapMind/actions).
+> It has **not been tried on a physical phone**, and many features have no automated test. See
+> [UPGRADE_AUDIT.md](UPGRADE_AUDIT.md).
 
 ## What it does
 
 | | |
 |---|---|
 | **Finds screenshots** | Watches the media library, or import and share images into the app |
-| **Reads them offline** | On-device text recognition (Latin script) |
+| **Reads them offline** | On-device text recognition: Latin, Devanagari, Chinese, Japanese, Korean; reading view and text correction (unreleased) |
 | **Makes notes** | Shopping, programming, travel, payment, chat and general notes with checkboxes |
 | **Builds watchlists** | Anime, movies, TV, web series, documentaries, books, games; repeats merge into one entry |
 | **Respects your edits** | Re-reading never replaces your text; only you mark something watched |
@@ -47,7 +47,7 @@ erases app data. Export a backup first.
 ./gradlew :app:connectedDebugAndroidTest   # device or emulator
 ```
 
-JDK 17+ and Android SDK 35. More in [BUILDING.md](BUILDING.md).
+JDK 17+ and Android SDK platform 37.1. More in [BUILDING.md](BUILDING.md).
 
 ## Project layout
 

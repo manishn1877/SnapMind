@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.NoteAdd
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.AssistChip
@@ -59,6 +59,8 @@ import app.snapmind.core.Category
 import app.snapmind.data.Link
 import app.snapmind.data.Note
 import app.snapmind.data.OcrResult
+import app.snapmind.data.OcrState
+import app.snapmind.data.TextCorrection
 import app.snapmind.data.Reminder
 import app.snapmind.data.Screenshot
 import app.snapmind.data.Tag
@@ -124,7 +126,6 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
     val pager = rememberPagerState(initialPage = start) { list.size }
     val shot = list[pager.currentPage.coerceIn(0, list.lastIndex)]
     var details by remember { mutableStateOf(false) }
-    var noting by remember { mutableStateOf(false) }
     var selecting by remember { mutableStateOf(false) }
     LaunchedEffect(shot.id) { repo.shots.viewed(shot.id, System.currentTimeMillis()) }
 
@@ -137,10 +138,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
             }
             IconButton(onClick = { selecting = true }) { Icon(Icons.Filled.TextFields, "Select text") }
             IconButton(onClick = { nav.navigate("editor/${shot.id}") }) { Icon(Icons.Filled.Edit, "Edit") }
-            IconButton(enabled = !noting, onClick = {
-                noting = true
-                app.scope.launch { try { toast(app, noteFor(app, shot.id)) } finally { noting = false } }
-            }) { Icon(Icons.Filled.NoteAdd, "Make note") }
+            IconButton(onClick = { nav.navigate("reader/${shot.id}") }) { Icon(Icons.Filled.MenuBook, "Read text") }
             IconButton(onClick = { app.scope.launch { shareShots(context, listOf(shot)) } }) { Icon(Icons.Filled.Share, "Share") }
             IconButton(onClick = { details = true }) { Icon(Icons.Filled.Info, "Details") }
         },
@@ -159,6 +157,8 @@ private fun Details(nav: NavHostController, shot: Screenshot, close: () -> Unit)
     val app = appContext()
     val repo = app.repository
     val ocr by live<OcrResult?>(null, shot.id) { repo.shots.observeOcr(shot.id) }
+    val correction by live<TextCorrection?>(null, shot.id) { repo.shots.observeCorrection(shot.id) }
+    val recognised = correction?.text ?: ocr?.text
     val tags by live(emptyList<Tag>(), shot.id) { repo.organize.observeTags(shot.id) }
     val links by live(emptyList<Link>(), shot.id) { repo.links.forScreenshot(shot.id) }
     val notes by live(emptyList<Note>(), shot.id) { repo.notes.observeForScreenshot(shot.id) }
@@ -171,10 +171,11 @@ private fun Details(nav: NavHostController, shot: Screenshot, close: () -> Unit)
             Text(
                 formatDate(shot.dateAdded) + (shot.sourceApp?.let { " · $it" } ?: "") +
                     (if (shot.width > 0) "\n${shot.width} × ${shot.height}" else "") + " · " + android.text.format.Formatter.formatShortFileSize(context, shot.sizeBytes) +
-                    "\nText: " + (if (ocr == null) "not read yet" else if (ocr?.text.isNullOrBlank()) "none found" else "read"),
+                    "\nText: " + (if (correction != null) "corrected by you" else if (shot.ocrState == OcrState.FAILED) "could not be read" else if (ocr == null) "not read yet" else if (ocr?.text.isNullOrBlank()) "none found" else "read"),
             )
         })
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(onClick = { app.scope.launch { toast(app, noteFor(app, shot.id)) } }, label = { Text("Make note") })
             AssistChip(onClick = { dialog = "collection" }, label = { Text("Collection") })
             AssistChip(onClick = { dialog = "tag" }, label = { Text("Tag") })
             AssistChip(onClick = { dialog = "category" }, label = { Text(Category.from(shot.category).label) })
@@ -202,11 +203,11 @@ private fun Details(nav: NavHostController, shot: Screenshot, close: () -> Unit)
         var showText by remember { mutableStateOf(false) }
         Row(Modifier.fillMaxWidth().clickable { showText = !showText }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle(if (showText) "Recognised text  ▾" else "Recognised text  ▸") }
-            if (showText) ocr?.let { r -> TextButton(onClick = { copyText(context, r.text) }) { Text("Copy") } }
+            if (showText) recognised?.let { r -> TextButton(onClick = { copyText(context, r) }) { Text("Copy") } }
         }
         androidx.compose.animation.AnimatedVisibility(showText) {
             SelectionContainer {
-                Text(ocr?.let { it.text.ifBlank { "No text found." } } ?: "Not read yet.", Modifier.padding(horizontal = 16.dp))
+                Text(recognised?.ifBlank { "No text found." } ?: "Not read yet.", Modifier.padding(horizontal = 16.dp))
             }
         }
     }

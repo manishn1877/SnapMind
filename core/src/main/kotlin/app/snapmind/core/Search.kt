@@ -33,7 +33,10 @@ object SearchQueryParser {
             return true
         }
 
-        val status = when {
+        // "watched", "reading" or "completed" only describe progress when the query is about something with progress;
+        // otherwise they are ordinary words to search for ("payment completed").
+        val aboutMedia = Regex("""\b(?:animes?|movies?|films?|web[ -]?series|shows?|series|documentar(?:y|ies)|books?|games?|watch\w*|unwatched|seen)\b""").containsMatchIn(s)
+        val status = if (!aboutMedia) null else when {
             consume("""\b(?:haven't|havent|have not|not yet|not) (?:watched|read|played|seen)\b|\b(?:unwatched|unread|pending)\b""") -> WatchStatus.PLANNED
             consume("""\b(?:currently )?(?:watching|reading|playing)\b""") -> WatchStatus.WATCHING
             consume("""\bdropped\b""") -> WatchStatus.DROPPED
@@ -76,7 +79,7 @@ object SearchQueryParser {
             category = categories.firstOrNull { consume(it.first) }?.second
         }
 
-        val terms = s.split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() && it !in stop }.distinct().take(12)
+        val terms = s.split(Regex("""[^\p{L}\p{M}\p{N}]+""")).filter { it.isNotEmpty() && it !in stop }.distinct().take(12)
         return SearchQuery(terms, category, kind, status, from, to, favorites)
     }
 }

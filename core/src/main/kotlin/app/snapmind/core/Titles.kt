@@ -41,12 +41,14 @@ object TitleNormalizer {
     /** Comparison key: case, accents, punctuation, a leading article and season markers are ignored. */
     fun key(title: String): String {
         val base = Normalizer.normalize(clean(title), Normalizer.Form.NFD)
-            .replace(Regex("""\p{Mn}+"""), "")
+            // Only Latin accents are folded. Marks in other scripts change the word ("が" is not "か").
+            .replace(Regex("""(?<=[a-zA-Z])[\u0300-\u036F]+"""), "")
             .lowercase()
             .replace("&", " and ")
             .replace(season, " ")
             .replace(Regex("""['’]"""), "")
-            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .replace(Regex("""[^\p{L}\p{M}\p{N}]+"""), " ")
+            .let { Normalizer.normalize(it, Normalizer.Form.NFC) }
             .trim()
             .removePrefix("the ")
         return KnownTitles.aliases[base] ?: base

@@ -169,6 +169,40 @@ class RepositoryTest {
         assertEquals(1, repo.search(SearchQueryParser.parse("keep", 10_000)).screenshots.size)
     }
 
+    @Test fun textCorrectionSurvivesReadingAgainAndABackup() = runBlocking {
+        val id = shot(1)
+        read(id, "Quartely repart", NoteMode.MANUAL)
+        repo.correctText(id, "Quarterly report")
+        read(id, "Quartely repart", NoteMode.MANUAL)
+        assertEquals("Quarterly report", repo.textOf(id))
+        assertEquals("Quartely repart", repo.shots.ocr(id)!!.text)
+        assertEquals(1, repo.search(SearchQueryParser.parse("quarterly", 10_000)).screenshots.size)
+        val json = Backup(repo).export()
+        db.clearAllTables()
+        val again = shot(1)
+        Backup(repo).restore(json)
+        assertEquals("Quarterly report", repo.textOf(again))
+        repo.correctText(again, "")
+        assertEquals(null, repo.textOf(again))
+    }
+
+    @Test fun backupKeepsWhatRemindersAndSavedLinksPointTo() = runBlocking {
+        val id = shot(1)
+        repo.saveLinkManually("https://example.com/a", screenshotId = id)
+        repo.misc.insert(app.snapmind.data.Reminder(title = "look", screenshotId = id, dueAt = 5))
+        val json = Backup(repo).export()
+        db.clearAllTables()
+        val again = shot(1)
+        Backup(repo).restore(json)
+        assertEquals(again, repo.misc.allReminders().single().screenshotId)
+        assertEquals(again, repo.links.savedAll().single().screenshotId)
+    }
+
+    @Test fun japaneseTextIsFoundInTheMiddleOfALine() = runBlocking {
+        read(shot(1), "今日は機械学習を勉強した", NoteMode.MANUAL)
+        assertEquals(1, repo.search(SearchQueryParser.parse("機械学習", 10_000)).screenshots.size)
+    }
+
     @Test fun collectionsHoldScreenshotsWithoutOwningThem() = runBlocking {
         val id = shot(1)
         val folder = repo.organize.insertCollection(ShotCollection(name = "Trips", color = 0, emoji = "x", createdAt = 1))

@@ -4,6 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -16,6 +19,7 @@ import app.snapmind.data.Screenshot
 import app.snapmind.data.Suggestion
 import app.snapmind.editor.Tool
 import app.snapmind.ui.DiscoveryInbox
+import app.snapmind.ui.ReaderScreen
 import app.snapmind.ui.ToolDock
 import app.snapmind.ui.ToolGroup
 import kotlinx.coroutines.flow.first
@@ -51,6 +55,23 @@ class ScreensTest {
         assertEquals(ToolGroup.PRIVACY, group)
         ui.onNodeWithText("Create").performClick()
         assertEquals(ToolGroup.CREATE, group)
+    }
+
+    @Test fun readerShowsStructureAndSavesACorrection() {
+        val repo = app.repository
+        val shotId = runBlocking {
+            val id = repo.shots.insert(Screenshot(uri = "content://ui/reader", displayName = "reader.png", sizeBytes = 1, dateAdded = 1000))
+            repo.ingest(id, "Reading probe heading\nThe frist paragraph of the probe.", "[]", 1, app.snapmind.data.NoteMode.MANUAL)
+            id
+        }
+        ui.setContent { ReaderScreen(rememberNavController(), shotId) }
+        ui.waitUntil(8_000) { ui.onAllNodesWithText("frist", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        capture("reader")
+        ui.onNodeWithContentDescription("Correct text").performClick()
+        ui.onNode(hasSetTextAction()).performTextReplacement("The first paragraph of the probe.")
+        ui.onNodeWithText("Save").performClick()
+        ui.waitUntil(8_000) { runBlocking { repo.textOf(shotId) == "The first paragraph of the probe." } }
+        ui.onNodeWithText("Showing your corrected text. The image is unchanged.").assertExists()
     }
 
     @Test fun discoveryCardFilesTheTitleUnderTheChosenCategory() {

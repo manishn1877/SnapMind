@@ -98,6 +98,7 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
             composable("reminders") { RemindersScreen(nav) }
             composable("duplicates") { DuplicatesScreen(nav) }
             composable("viewer/{id}", long) { ViewerScreen(nav, it.arguments!!.getLong("id")) }
+            composable("reader/{id}", long) { ReaderScreen(nav, it.arguments!!.getLong("id")) }
             composable("editor/{id}", long) { EditorScreen(nav, it.arguments!!.getLong("id")) }
             composable("note/{id}", long) { NoteScreen(nav, it.arguments!!.getLong("id")) }
             composable("title/{id}", long) { TitleScreen(nav, it.arguments!!.getLong("id")) }

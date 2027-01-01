@@ -90,6 +90,10 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.coil.compose)
     implementation(libs.mlkit.text)
+    implementation(libs.mlkit.text.chinese)
+    implementation(libs.mlkit.text.devanagari)
+    implementation(libs.mlkit.text.japanese)
+    implementation(libs.mlkit.text.korean)
 
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)

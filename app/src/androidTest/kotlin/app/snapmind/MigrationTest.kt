@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.snapmind.data.AppDatabase
-import app.snapmind.data.MIGRATION_1_2
+import app.snapmind.data.MIGRATIONS
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +39,7 @@ class MigrationTest {
         return db
     }
 
-    @Test fun v1ToV2KeepsEveryRowAndRenamesStatuses() {
+    @Test fun v1ToCurrentKeepsEveryRowAndRenamesStatuses() {
         createV1Database().apply {
             execSQL("INSERT INTO screenshot (id, uri, displayName, relativePath, sizeBytes, dateAdded, width, height, imported, favorite, category, categoryManual, ocrState, ocrAttempts, dHash, hidden, missing) VALUES (1,'content://a','a.png','',10,1000,0,0,0,1,'OTHER',0,1,0,0,0,0)")
             execSQL("INSERT INTO note (id, kind, title, generated, userText, dedupeKey, createdAt, updatedAt) VALUES (1,'GENERAL','Keep me','gen','mine',NULL,5,6)")
@@ -49,7 +49,7 @@ class MigrationTest {
             execSQL("INSERT INTO suggestion (id, screenshotId, type, label, kind, body, items, dismissed) VALUES (1,1,'TITLE','One Piece','ANIME','','',0)")
             close()
         }
-        val room = Room.databaseBuilder(context, AppDatabase::class.java, "mig").addMigrations(MIGRATION_1_2).build()
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, "mig").addMigrations(*MIGRATIONS).build()
         val db = room.openHelper.writableDatabase
         db.query("SELECT status, rating, notes, completedAt, userEdited, source FROM media_title ORDER BY id").use { c ->
             c.moveToFirst(); assertEquals("COMPLETED", c.getString(0)); assertEquals(9, c.getInt(1)); assertEquals("great", c.getString(2)); assertEquals(77L, c.getLong(3)); assertEquals(1, c.getInt(4))
@@ -62,6 +62,8 @@ class MigrationTest {
         db.query("SELECT favorite FROM screenshot WHERE id = 1").use { c -> c.moveToFirst(); assertEquals(1, c.getInt(0)) }
         db.query("SELECT label, confidence, reason FROM suggestion").use { c -> c.moveToFirst(); assertEquals("One Piece", c.getString(0)); assertEquals("", c.getString(2)) }
         db.execSQL("INSERT INTO vocab (word, matchKey, meaning, explanation, example, context, synonyms, antonyms, pronunciation, partOfSpeech, status, notes, source, userEdited, removed, createdAt, updatedAt) VALUES ('a','a','b','','','','','','','','NOT_LEARNED','','USER',0,0,1,1)")
+        // Added in version 3.
+        db.execSQL("INSERT INTO text_correction (screenshotId, text, updatedAt) VALUES (1,'fixed',1)")
         room.close()
         context.deleteDatabase("mig")
     }

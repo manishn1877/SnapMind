@@ -121,7 +121,7 @@ suspend fun noteFor(context: android.content.Context, shotId: Long): String {
     val shot = repo.shots.get(shotId) ?: return "Screenshot not found"
     if (repo.shots.ocr(shotId) == null) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            app.snapmind.processing.Ocr().use { ocr ->
+            app.snapmind.processing.Ocr(app.snapmind.processing.OcrScript.from(context.app.settings.current.ocrScript)).use { ocr ->
                 val r = ocr.read(context.applicationContext, Uri.parse(shot.uri))
                 repo.ingest(shotId, r.text, r.boxesJson(), r.hash, app.snapmind.data.NoteMode.MANUAL)
             }

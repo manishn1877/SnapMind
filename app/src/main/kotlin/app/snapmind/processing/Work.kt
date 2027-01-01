@@ -87,7 +87,7 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
         val app = applicationContext.app
         val repo = app.repository
         var failures = 0
-        Ocr().use { ocr ->
+        Ocr(OcrScript.from(app.settings.current.ocrScript)).use { ocr ->
             // Bounded per run; the worker re-queues itself while work remains.
             for (shot in repo.shots.pending(BATCH)) {
                 if (isStopped) return Result.retry()

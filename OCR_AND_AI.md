@@ -1,11 +1,15 @@
 # OCR and intelligence
 
-OCR: ML Kit Text Recognition, bundled Latin model, on device. Japanese, Chinese, Korean and
-Devanagari text are not recognised. Long images are read in overlapping slices. The recognised text
-is shown in the viewer so it can be checked.
+OCR uses the ML Kit Text Recognition models bundled in the app, on device: Latin, Devanagari, Chinese,
+Japanese and Korean. Pick the default in Settings, or read one screenshot again in another language from
+the reading screen. One model runs at a time; there is no automatic language detection. Kannada, Tamil,
+Telugu, handwriting and mathematical notation are not supported. Long images are read in overlapping slices.
 
-Everything after OCR is rules (level 1). There is **no AI model** in 0.1.0, no model download, no
-semantic search and no cloud call.
+Reading order, paragraphs, headings, lists, code and simple table rows are inferred from line positions and
+will sometimes be wrong. Corrections are stored separately from the recognised text, are used by search, and
+survive reading the screenshot again.
+
+Everything after OCR is rules. There is **no AI model**, no model download, no semantic search and no cloud call.
 
 ## Titles
 A list is recognised from (a) two or more names in a small built-in reference list, or (b) a heading

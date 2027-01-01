@@ -6,11 +6,17 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.media.ExifInterface
+import app.snapmind.core.OcrLine
 import app.snapmind.core.OcrTiles
+import app.snapmind.core.ReadingLayout
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
+import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
+import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,12 +24,21 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 
-data class TextLine(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float)
+/** [confidence] is the recogniser's own estimate, 0..1; 0 means it gave none. */
+data class TextLine(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float, val confidence: Float = 0f)
+
+/** The writing system the recogniser is tuned for. Every model also reads Latin letters. */
+enum class OcrScript(val label: String) {
+    LATIN("English and other Latin script"), DEVANAGARI("Hindi, Marathi, Nepali (Devanagari)"),
+    CHINESE("Chinese"), JAPANESE("Japanese"), KOREAN("Korean");
+
+    companion object { fun from(name: String?) = entries.firstOrNull { it.name == name } ?: LATIN }
+}
 
 data class Recognition(val lines: List<TextLine>, val hash: Long) {
     val text: String get() = lines.joinToString("\n") { it.text }
     fun boxesJson(): String = JSONArray().also { a ->
-        lines.forEach { a.put(JSONObject().put("t", it.text).put("l", it.left.toDouble()).put("y", it.top.toDouble()).put("r", it.right.toDouble()).put("b", it.bottom.toDouble())) }
+        lines.forEach { a.put(JSONObject().put("t", it.text).put("l", it.left.toDouble()).put("y", it.top.toDouble()).put("r", it.right.toDouble()).put("b", it.bottom.toDouble()).put("c", it.confidence.toDouble())) }
     }.toString()
 
     companion object {
@@ -31,15 +46,23 @@ data class Recognition(val lines: List<TextLine>, val hash: Long) {
             val a = JSONArray(json)
             return (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
-                TextLine(o.getString("t"), o.getDouble("l").toFloat(), o.getDouble("y").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat())
+                TextLine(o.getString("t"), o.getDouble("l").toFloat(), o.getDouble("y").toFloat(), o.getDouble("r").toFloat(), o.getDouble("b").toFloat(), o.optDouble("c", 0.0).toFloat())
             }
         }
     }
 }
 
-/** On-device Latin-script text recognition using the bundled ML Kit model. */
-class Ocr : AutoCloseable {
-    private val recognizer: TextRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+/** On-device text recognition using the bundled ML Kit models. */
+class Ocr(script: OcrScript = OcrScript.LATIN) : AutoCloseable {
+    private val recognizer: TextRecognizer = TextRecognition.getClient(
+        when (script) {
+            OcrScript.LATIN -> TextRecognizerOptions.DEFAULT_OPTIONS
+            OcrScript.DEVANAGARI -> DevanagariTextRecognizerOptions.Builder().build()
+            OcrScript.CHINESE -> ChineseTextRecognizerOptions.Builder().build()
+            OcrScript.JAPANESE -> JapaneseTextRecognizerOptions.Builder().build()
+            OcrScript.KOREAN -> KoreanTextRecognizerOptions.Builder().build()
+        },
+    )
 
     suspend fun read(context: Context, uri: Uri): Recognition {
         val bitmap = Images.decode(context, uri, MAX_SIDE)
@@ -64,16 +87,16 @@ class Ocr : AutoCloseable {
             val isLast = top + height >= bitmap.height
             val from = if (top == 0) 0 else OVERLAP / 2
             val until = if (isLast) height else height - OVERLAP / 2
-            process(slice).forEach { (text, box) ->
+            process(slice).forEach { (text, box, confidence) ->
                 val centre = (box[1] + box[3]) / 2
                 if (centre >= from && centre < until) {
-                    lines += TextLine(text, box[0] / bitmap.width.toFloat(), (box[1] + top) / bitmap.height.toFloat(), box[2] / bitmap.width.toFloat(), (box[3] + top) / bitmap.height.toFloat())
+                    lines += TextLine(text, box[0] / bitmap.width.toFloat(), (box[1] + top) / bitmap.height.toFloat(), box[2] / bitmap.width.toFloat(), (box[3] + top) / bitmap.height.toFloat(), confidence)
                 }
             }
             if (isLast) break
             top += SLICE - OVERLAP
         }
-        return Recognition(lines.sortedWith(compareBy<TextLine> { it.top }.thenBy { it.left }), hash)
+        return Recognition(inReadingOrder(lines), hash)
     }
 
     /** Decode long, upright screenshots in strips at their original width when possible. */
@@ -110,30 +133,39 @@ class Ocr : AutoCloseable {
                     try {
                         val sy = (tile.bottom - tile.top).toFloat() / strip.height
                         val sx = width.toFloat() / strip.width
-                        process(strip).forEach { (text, box) ->
+                        process(strip).forEach { (text, box, confidence) ->
                             val centre = tile.top + (box[1] + box[3]) * sy / 2
                             if (centre >= tile.keepFrom && centre < tile.keepUntil) {
                                 lines += TextLine(text, box[0] * sx / width, (tile.top + box[1] * sy) / height,
-                                    box[2] * sx / width, (tile.top + box[3] * sy) / height)
+                                    box[2] * sx / width, (tile.top + box[3] * sy) / height, confidence)
                             }
                         }
                     } finally {
                         strip.recycle()
                     }
                 }
-                lines.sortedWith(compareBy<TextLine> { it.top }.thenBy { it.left })
+                inReadingOrder(lines)
             } finally {
                 decoder.recycle()
             }
         }
     }
 
-    private suspend fun process(bitmap: Bitmap): List<Pair<String, IntArray>> = suspendCoroutine { cont ->
+    private fun inReadingOrder(lines: List<TextLine>): List<TextLine> {
+        val boxes = lines.map { OcrLine(it.text, it.left, it.top, it.right, it.bottom) }
+        val source = java.util.IdentityHashMap<OcrLine, TextLine>()
+        boxes.forEachIndexed { i, box -> source[box] = lines[i] }
+        return ReadingLayout.order(boxes).map { source.getValue(it) }
+    }
+
+    private data class Found(val text: String, val box: IntArray, val confidence: Float)
+
+    private suspend fun process(bitmap: Bitmap): List<Found> = suspendCoroutine { cont ->
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
                 cont.resume(
                     result.textBlocks.flatMap { it.lines }.mapNotNull { line ->
-                        line.boundingBox?.let { line.text to intArrayOf(it.left, it.top, it.right, it.bottom) }
+                        line.boundingBox?.let { Found(line.text, intArrayOf(it.left, it.top, it.right, it.bottom), line.confidence) }
                     },
                 )
             }

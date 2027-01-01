@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import app.snapmind.core.TitleNormalizer
 
 @Database(
     entities = [
@@ -13,9 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ShotCollection::class, CollectionMember::class, Note::class, NoteItem::class, NoteScreenshot::class,
         Link::class, MediaTitle::class, Watchlist::class, WatchlistEntry::class, TitleScreenshot::class,
         Suggestion::class, Reminder::class, EditProject::class,
-        NoteLabel::class, Vocab::class, VocabScreenshot::class, SavedLink::class, CorrectionRow::class,
+        TextCorrection::class, NoteLabel::class, Vocab::class, VocabScreenshot::class, SavedLink::class, CorrectionRow::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -70,4 +71,18 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-val MIGRATIONS = arrayOf(MIGRATION_1_2)
+/** 2 -> 3: a table for text corrections, and title keys that keep the marks of non-Latin scripts. */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `text_correction` (`screenshotId` INTEGER NOT NULL, `text` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`screenshotId`), FOREIGN KEY(`screenshotId`) REFERENCES `screenshot`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        db.query("SELECT id, title, matchKey FROM media_title").use { c ->
+            while (c.moveToNext()) {
+                val key = TitleNormalizer.key(c.getString(1))
+                // OR IGNORE: if another entry already has the new key, both rows are left exactly as they were.
+                if (key != c.getString(2)) db.execSQL("UPDATE OR IGNORE media_title SET matchKey = ? WHERE id = ?", arrayOf<Any>(key, c.getLong(0)))
+            }
+        }
+    }
+}
+
+val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

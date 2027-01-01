@@ -22,6 +22,7 @@ import androidx.navigation.NavHostController
 import app.snapmind.data.Backup
 import app.snapmind.data.NoteMode
 import app.snapmind.data.OcrState
+import app.snapmind.processing.OcrScript
 import app.snapmind.data.ThemeMode
 import app.snapmind.processing.Reminders
 import app.snapmind.processing.Work
@@ -134,6 +135,7 @@ fun SettingsScreen(nav: NavHostController) {
         item { ListItem(headlineContent = { Text("Export my data") }, supportingContent = { Text("Notes, watchlists, collections, tags, links, reminders. Images are not included.") }, modifier = Modifier.clickable { export.launch("snapmind-backup.json") }) }
         item { ListItem(headlineContent = { Text("Restore from backup") }, supportingContent = { Text("Merges with what is here.") }, modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) }
         item { ListItem(headlineContent = { Text("Delete recognised text") }, supportingContent = { Text("Clears the OCR cache and text search. Notes and watchlists are kept.") }, modifier = Modifier.clickable { dialog = "clear" }) }
+        item { ListItem(headlineContent = { Text("Text recognition language") }, supportingContent = { Text(OcrScript.from(prefs.ocrScript).label + ". Used for new screenshots. Kannada, Tamil and Telugu are not supported yet.") }, modifier = Modifier.clickable { dialog = "script" }) }
         item { ListItem(headlineContent = { Text("Read all text again") }, modifier = Modifier.clickable { app.scope.launch { repo.shots.requeue(OcrState.DONE); repo.shots.requeue(OcrState.FAILED); Work.readText(app) } }) }
         item { ListItem(headlineContent = { Text("Show removed screenshots again") }, modifier = Modifier.clickable { app.scope.launch { repo.shots.unhideAll(); Work.scanNow(app) } }) }
         item { ListItem(headlineContent = { Text("About") }, supportingContent = { Text("SnapMind ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · Apache-2.0 · Text recognition by Google ML Kit, on device") }) }
@@ -144,6 +146,7 @@ fun SettingsScreen(nav: NavHostController) {
         "forget" -> Confirm("Forget corrections?", "Categories and types you chose stop being applied to new screenshots. Existing items are unchanged.", "Forget", { dialog = "" }) {
             app.scope.launch { repo.misc.corrections().forEach { repo.misc.deleteCorrection(it.key) }; toast(app, "Corrections forgotten") }
         }
+        "script" -> Choose("Text recognition language", OcrScript.entries.map { s -> s.label to { app.settings.update { it.copy(ocrScript = s.name) } } }, { dialog = "" })
         "theme" -> Choose("Theme", ThemeMode.entries.map { m -> m.name.lowercase().replaceFirstChar { it.uppercase() } to { app.settings.update { it.copy(theme = m) } } }, { dialog = "" })
         "clear" -> Confirm("Delete recognised text?", "Searching by screenshot text stops working until the text is read again.", "Delete", { dialog = "" }) {
             Work.cancelReading(app)

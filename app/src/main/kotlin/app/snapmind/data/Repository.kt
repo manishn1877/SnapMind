@@ -18,6 +18,7 @@ import app.snapmind.core.ScreenshotAnalyzer
 import app.snapmind.core.SearchQuery
 import app.snapmind.core.TitleMatch
 import app.snapmind.core.TitleMatcher
+import app.snapmind.core.TextScripts
 import app.snapmind.core.TitleNormalizer
 import app.snapmind.core.WatchStatus
 import app.snapmind.core.VocabCandidate
@@ -53,12 +54,14 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     suspend fun ingest(shotId: Long, rawText: String, boxes: String, hash: Long, mode: NoteMode, threshold: Double = 0.5, vocabulary: Boolean = true, askFirst: Boolean = false): Unit = db.withTransaction {
         val shot = shots.get(shotId) ?: return@withTransaction
         // The phone's own interface (clock, battery, tab bars) and repeated lines are not content.
-        val text = cleanedText(rawText, boxes)
+        val recognised = cleanedText(rawText, boxes)
+        // Everything derived from the screenshot follows the user's fix when there is one.
+        val text = shots.correction(shotId)?.text ?: recognised
         val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
         val corrections = misc.corrections().associate { it.key to Category.from(it.category) }
         val result = ConfidenceModel.classify(text, shot.displayName, analysis.watch, corrections, "shot:$shotId", threshold)
         val category = if (shot.categoryManual) Category.from(shot.category) else result.category
-        shots.putOcr(OcrResult(shotId, text, boxes, clock()))
+        shots.putOcr(OcrResult(shotId, recognised, boxes, clock()))
         shots.update(shot.copy(category = category.name, ocrState = OcrState.DONE, dHash = hash, ocrError = null))
         organize.clearAutoTags(shotId)
         analysis.tags.forEach { addTagInternal(shotId, it, manual = false) }
@@ -81,10 +84,25 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         if (lines.isEmpty()) raw else ScreenTextCleaner.cleanText(lines)
     } catch (e: org.json.JSONException) { raw }
 
+    /** The user's corrected text if there is one, otherwise what was recognised. */
+    suspend fun textOf(shotId: Long): String? = shots.correction(shotId)?.text ?: shots.ocr(shotId)?.text
+
+    /** Saves the user's fix. The image and the recognised text are not changed; a blank fix removes the correction. */
+    suspend fun correctText(shotId: Long, text: String): Unit = db.withTransaction {
+        if (shots.get(shotId) == null) return@withTransaction
+        val fixed = text.trim()
+        if (fixed.isEmpty() || fixed == shots.ocr(shotId)?.text?.trim()) shots.deleteCorrectedText(shotId)
+        else {
+            shots.putCorrectedText(TextCorrection(shotId, fixed, clock()))
+            LinkExtractor.extract(fixed).forEach { saveLink(shotId, it) }
+        }
+        reindex(shotId)
+    }
+
     /** The user explicitly asked for a note from this screenshot. Returns a short description of the outcome. */
     suspend fun generateNow(shotId: Long): String = db.withTransaction {
         val shot = shots.get(shotId) ?: return@withTransaction "Screenshot not found"
-        val text = shots.ocr(shotId)?.text ?: return@withTransaction "Text has not been read yet. Try again shortly."
+        val text = textOf(shotId) ?: return@withTransaction "Text has not been read yet. Try again shortly."
         val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
         val watched = analysis.watch
         if (watched != null) {
@@ -404,7 +422,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             SearchDoc(
                 rowId = shotId,
                 fileName = s.displayName.replace('_', ' ').replace('-', ' '),
-                body = shots.ocr(shotId)?.text.orEmpty(),
+                body = textOf(shotId).orEmpty(),
                 tags = organize.tagsOf(shotId).joinToString(" ") { it.name },
                 extra = listOfNotNull(Category.from(s.category).label, s.sourceApp, s.sourceUrl).joinToString(" "),
             ),
@@ -430,13 +448,18 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         val to = q.toMillis ?: Long.MAX_VALUE
         val match = q.ftsExpression()
         val screenshots = when {
+            q.terms.any(TextScripts::needsSubstringSearch) -> {
+                val t = q.terms.sortedByDescending { it.length }
+                shots.searchSubstring(t[0], t.getOrElse(1) { "" }, t.getOrElse(2) { "" }, q.category?.name, from, to, q.favoritesOnly)
+            }
             match != null -> shots.search(match, q.category?.name, from, to, q.favoritesOnly)
             q.category != null || q.fromMillis != null || q.favoritesOnly -> shots.filter(q.category?.name, from, to, q.favoritesOnly)
             else -> emptyList()
         }
         if (q.terms.isEmpty()) return SearchResults(screenshots = screenshots)
         fun all(text: String) = q.terms.all { text.contains(it, ignoreCase = true) }
-        val first = q.terms.first()
+        // The longest term narrows the most before the row limit applies.
+        val first = q.terms.maxBy { it.length }
         return SearchResults(
             screenshots = screenshots,
             titles = watch.all().filter { !it.removed && all(it.title) }.take(50),
@@ -467,7 +490,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         var made = 0
         for (shot in shots.all()) {
             if (shot.hidden || shot.missing || shot.id in attached) continue
-            val text = shots.ocr(shot.id)?.text ?: continue
+            val text = textOf(shot.id) ?: continue
             val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
             if (analysis.watch != null || VocabDetector.detect(text).isNotEmpty()) continue
             val category = if (shot.categoryManual) Category.from(shot.category) else analysis.category

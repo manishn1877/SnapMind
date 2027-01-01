@@ -43,7 +43,7 @@ object ScreenTextCleaner {
         return out
     }
 
-    private fun key(t: String) = t.lowercase().filter { it.isLetterOrDigit() || it == ' ' }.replace(Regex("\\s+"), " ").trim()
+    private fun key(t: String) = t.lowercase().filter { it.isLetterOrDigit() || it == ' ' || it.category.code.startsWith("M") }.replace(Regex("\\s+"), " ").trim()
 
     private fun similar(a: String, b: String): Boolean {
         if (a == b) return true
@@ -60,9 +60,9 @@ object ScreenTextCleaner {
         val kept = ArrayList<OcrLine>()
         for (line in lines) {
             val k = key(line.text)
-            if (k.isEmpty()) continue
-            if (Extractors.isListLine(line.text)) { kept += line; continue }
-            val i = kept.indexOfFirst { !Extractors.isListLine(it.text) && similar(key(it.text), k) }
+            // Braces in code and short table values ("Yes", "₹450") legitimately repeat.
+            if (k.length < 8 || Extractors.isListLine(line.text) || ReadingLayout.looksLikeCode(line.text)) { kept += line; continue }
+            val i = kept.indexOfFirst { !Extractors.isListLine(it.text) && !ReadingLayout.looksLikeCode(it.text) && similar(key(it.text), k) }
             if (i < 0) kept += line
             else if (line.text.trim().length > kept[i].text.trim().length) kept[i] = line
         }
@@ -71,8 +71,7 @@ object ScreenTextCleaner {
 
     fun clean(lines: List<OcrLine>): List<OcrLine> {
         val tabs = tabBarRows(lines)
-        return dedupe(lines.filter { !isStatusBarText(it) && !isNavBarText(it) && it !in tabs })
-            .sortedWith(compareBy<OcrLine> { it.top }.thenBy { it.left })
+        return dedupe(ReadingLayout.order(lines.filter { !isStatusBarText(it) && !isNavBarText(it) && it !in tabs }))
     }
 
     fun cleanText(lines: List<OcrLine>): String = clean(lines).joinToString("\n") { it.text.trim() }
