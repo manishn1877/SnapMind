@@ -20,6 +20,16 @@ sleep 10
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null
 adb shell cat /sdcard/ui.xml | grep -q "Screenshot_smoke.png" || { echo "Screenshot did not appear in the gallery"; adb shell cat /sdcard/ui.xml; adb logcat -d | grep -i -E "snapmind|mlkit" | tail -60; exit 1; }
 adb exec-out screencap -p > smoke.png
+# Text reading must actually finish on the minified build, not only queue.
+for i in $(seq 1 18); do
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  if ! adb shell cat /sdcard/ui.xml | grep -q -E "Reading text|could not be read"; then break; fi
+  if [ "$i" = 18 ]; then
+    echo "Text reading did not finish"; adb shell cat /sdcard/ui.xml; echo
+    adb logcat -d | grep -i -E "snapmind|mlkit|WM-|AndroidRuntime" | tail -80; exit 1
+  fi
+  sleep 5
+done
 if adb logcat -d | grep -E "FATAL EXCEPTION" -A 20 | grep -q "app.snapmind"; then
   adb logcat -d | grep -E "FATAL EXCEPTION" -A 40
   exit 1
