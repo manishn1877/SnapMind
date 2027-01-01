@@ -175,6 +175,7 @@ interface WatchDao {
     @Query("SELECT screenshot.* FROM screenshot JOIN title_screenshot ON screenshot.id = screenshotId WHERE titleId = :title ORDER BY dateAdded DESC") fun sources(title: Long): Flow<List<Screenshot>>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun attach(ts: TitleScreenshot)
     @Query("SELECT * FROM title_screenshot") suspend fun attachments(): List<TitleScreenshot>
+    @Query("SELECT * FROM title_screenshot") fun observeAttachments(): Flow<List<TitleScreenshot>>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertList(l: Watchlist): Long
     @Query("SELECT * FROM watchlist WHERE name = :name") suspend fun list(name: String): Watchlist?

@@ -2,8 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The network is used only to check GitHub Releases for a new SnapMind and to download it, and only
-         when you ask (or switch on daily checks). No analytics, accounts or screenshot data leave the device. -->
+    <!-- Used for two things, both chosen by the user: checking GitHub Releases for a new SnapMind, and, if AI
+         reading is turned on with the user's own key, sending recognised text (never images) to that service.
+         No analytics or accounts. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

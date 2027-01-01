@@ -81,7 +81,7 @@ fun VocabularyTab(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text(v.word) },
                 supportingContent = { Text(v.meaning, maxLines = 2) },
-                overlineContent = { Text(LearnStatus.from(v.status).label + " · " + (if (v.source == "USER") "You" else "OCR · verify")) },
+                overlineContent = { Text(LearnStatus.from(v.status).label + " · " + (if (v.source == "USER") "You" else "From screenshot")) },
                 trailingContent = {
                     TextButton(onClick = {
                         val next = when (LearnStatus.from(v.status)) { LearnStatus.NOT_LEARNED -> LearnStatus.LEARNING; LearnStatus.LEARNING -> LearnStatus.LEARNED; LearnStatus.LEARNED -> LearnStatus.NOT_LEARNED }

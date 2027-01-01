@@ -98,6 +98,7 @@ fun NotesScreen(nav: NavHostController) {
     var label by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
+    var topic by rememberSaveable { mutableStateOf(NotesTopic.NOTES) }
     var sortMenu by remember { mutableStateOf(false) }
     var quickAdd by remember { mutableStateOf(false) }
     var labelDialog by remember { mutableStateOf(false) }
@@ -158,7 +159,7 @@ fun NotesScreen(nav: NavHostController) {
             ) else TopAppBar(
                 title = { Text("Smart Notes") },
                 actions = {
-                    IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort notes") }
+                    if (topic == NotesTopic.NOTES) IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort notes") }
                     DropdownMenu(sortMenu, { sortMenu = false }) {
                         listOf("UPDATED" to "Last edited", "CREATED" to "Date created", "TITLE" to "Title").forEach { (k, name) ->
                             DropdownMenuItem(text = { Text(name + if (prefs.notesSort == k) "  ✓" else "") }, onClick = { app.settings.update { it.copy(notesSort = k) }; sortMenu = false })
@@ -167,11 +168,19 @@ fun NotesScreen(nav: NavHostController) {
                 },
             )
         },
-        floatingActionButton = { if (!selecting && shelf != Shelf.TRASH) ExtendedFloatingActionButton(onClick = { quickAdd = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New") }) },
+        floatingActionButton = {
+            if (topic == NotesTopic.WORDS) ExtendedFloatingActionButton(onClick = { nav.navigate("vocabedit/0") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add word") })
+            else if (!selecting && shelf != Shelf.TRASH && topic == NotesTopic.NOTES) ExtendedFloatingActionButton(onClick = { quickAdd = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New") })
+        },
     ) { padding ->
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(150.dp),
-            modifier = Modifier.padding(padding),
+        Column(Modifier.padding(padding)) {
+        if (!selecting) androidx.compose.material3.ScrollableTabRow(topic.ordinal, edgePadding = 8.dp) {
+            NotesTopic.entries.forEach { t -> androidx.compose.material3.Tab(topic == t, { topic = t }, text = { Text(t.label) }) }
+        }
+        if (topic == NotesTopic.WORDS) VocabularyTab(nav)
+        else if (topic != NotesTopic.NOTES) TopicList(nav, topic)
+        else LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(160.dp),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 96.dp),
             verticalItemSpacing = if (prefs.compact) 6.dp else 10.dp,
             horizontalArrangement = Arrangement.spacedBy(if (prefs.compact) 6.dp else 10.dp),
@@ -188,7 +197,7 @@ fun NotesScreen(nav: NavHostController) {
                         Shelf.entries.forEach { s -> FilterChip(shelf == s, { shelf = s; selected = emptySet() }, { Text(s.name.lowercase().replaceFirstChar { it.uppercase() } + if (s == Shelf.TRASH && trashed.isNotEmpty()) " (${trashed.size})" else "") }) }
                         allLabels.forEach { l -> FilterChip(label == l, { label = if (label == l) null else l }, { Text("#$l") }) }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (source.map { it.kind }.distinct().size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NoteKind.entries.filter { k -> source.any { it.kind == k.name } }.forEach { k -> FilterChip(kind == k.name, { kind = if (kind == k.name) null else k.name }, { Text(k.label) }) }
                     }
                     if (shelf == Shelf.TRASH && trashed.isNotEmpty()) {
@@ -220,6 +229,7 @@ fun NotesScreen(nav: NavHostController) {
                 }
             }
         }
+        }
     }
     if (quickAdd) QuickAddSheet(nav) { quickAdd = false }
     if (labelDialog) TextPrompt("Add labels to ${selected.size} notes", label = "Comma-separated", onDismiss = { labelDialog = false }) { text ->
@@ -243,10 +253,7 @@ private fun NoteCard(n: Note, items: List<NoteItem>, labels: List<String>, selec
         colors = CardDefaults.cardColors(containerColor = container),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(NoteKind.from(n.kind).label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (n.pinned) Icon(Icons.Filled.PushPin, "Pinned", Modifier.padding(0.dp), tint = MaterialTheme.colorScheme.primary)
-            }
+            if (n.pinned) Icon(Icons.Filled.PushPin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
             if (n.title.isNotBlank()) Text(n.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (items.isNotEmpty()) {
                 items.take(5).forEach { Text((if (it.checked) "☑ " else "☐ ") + it.text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -255,7 +262,6 @@ private fun NoteCard(n: Note, items: List<NoteItem>, labels: List<String>, selec
             val body = n.content.visible
             if (body.isNotBlank()) Text(body, style = MaterialTheme.typography.bodySmall, maxLines = if (items.isEmpty()) 9 else 3, overflow = TextOverflow.Ellipsis)
             if (labels.isNotEmpty()) Text(labels.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
-            SourceBadge(n.source)
         }
     }
 }

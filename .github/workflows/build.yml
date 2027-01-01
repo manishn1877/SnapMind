@@ -7,6 +7,11 @@ on:
   pull_request:
     paths-ignore: ["**/*.md", "docs/**"]
   workflow_dispatch:
+    inputs:
+      commit_screenshots:
+        description: Commit the emulator screen pictures to docs/screenshots on this branch
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -175,6 +180,17 @@ jobs:
             smoke.png
             ui-shots/
           if-no-files-found: ignore
+      - name: Save screen pictures to the branch
+        if: inputs.commit_screenshots && github.ref != 'refs/heads/main'
+        run: |
+          mkdir -p docs/screenshots
+          cp ui-shots/*.png docs/screenshots/
+          cp smoke.png docs/screenshots/gallery.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet || git commit -m "Update emulator screenshots [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
   publish:
     if: needs.apk.outputs.publish == 'true'

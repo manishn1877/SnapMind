@@ -42,7 +42,7 @@ object Categorizer {
     /** All categories with evidence, strongest first. */
     fun rank(text: String, fileName: String = "", watch: WatchDetection? = null): List<Classification> {
         val top = classify(text, fileName, watch)
-        if (watch != null && watch.titles.size >= 2 && top.score == 10) return listOf(top)
+        if (watch != null && (watch.titles.size >= 2 || watch.note != null) && top.score == 10) return listOf(top)
         val haystack = "$text\n${fileName.replace('_', ' ')}"
         return table.map { (category, patterns) ->
             Classification(category, patterns.sumOf { (re, weight) -> if (re.containsMatchIn(haystack)) weight else 0 })
@@ -50,7 +50,7 @@ object Categorizer {
     }
 
     fun classify(text: String, fileName: String = "", watch: WatchDetection? = null): Classification {
-        if (watch != null && watch.titles.size >= 2) {
+        if (watch != null && (watch.titles.size >= 2 || watch.note != null)) {
             if (watch.kind == MediaKind.ANIME) return Classification(Category.ANIME, 10)
             if (watch.kind == MediaKind.GAME) return Classification(Category.GAMES, 10)
             if (watch.kind == MediaKind.TV || watch.kind == MediaKind.WEB_SERIES) return Classification(Category.TV, 10)

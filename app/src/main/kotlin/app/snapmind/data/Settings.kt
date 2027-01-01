@@ -38,6 +38,7 @@ data class Prefs(
     val tuckWatchShots: Boolean = true,
     val tidiedV3: Boolean = false,
     val filledV031: Boolean = false,
+    val sortedV036: Boolean = false,
     val askBeforeAdding: Boolean = false,
     /** Name of an [app.snapmind.processing.OcrScript]. */
     val ocrScript: String = "LATIN",
@@ -71,6 +72,7 @@ class Settings(context: Context) {
         tuckWatchShots = store.getBoolean("tuckWatchShots", true),
         tidiedV3 = store.getBoolean("tidiedV3", false),
         filledV031 = store.getBoolean("filledV031", false),
+        sortedV036 = store.getBoolean("sortedV036", false),
         askBeforeAdding = store.getBoolean("askBeforeAdding", false),
         ocrScript = store.getString("ocrScript", "LATIN") ?: "LATIN",
     )
@@ -91,6 +93,7 @@ class Settings(context: Context) {
             .putBoolean("autoUpdateCheck", p.autoUpdateCheck).putBoolean("includePrerelease", p.includePrerelease)
             .putString("availableVersion", p.availableVersion).putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3).putBoolean("filledV031", p.filledV031).putBoolean("askBeforeAdding", p.askBeforeAdding)
             .putString("ocrScript", p.ocrScript)
+            .putBoolean("sortedV036", p.sortedV036)
             .apply()
         state.value = p
     }

@@ -13,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import app.snapmind.ai.AiWorker
 import app.snapmind.app
 import app.snapmind.data.OcrState
 import kotlinx.coroutines.CancellationException
@@ -111,7 +112,7 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
         if (repo.shots.pending(1).isNotEmpty()) {
             if (failures > 0) return Result.retry()
             Work.readText(applicationContext)
-        }
+        } else AiWorker.enqueue(applicationContext)
         return Result.success()
     }
 

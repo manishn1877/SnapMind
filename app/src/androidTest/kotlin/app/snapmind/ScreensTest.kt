@@ -17,6 +17,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.snapmind.data.NoteMode
 import app.snapmind.data.Screenshot
+import app.snapmind.ui.AiScreen
+import app.snapmind.ui.NotesScreen
 import app.snapmind.data.Suggestion
 import app.snapmind.editor.Tool
 import app.snapmind.ui.DiscoveryInbox
@@ -73,6 +75,29 @@ class ScreensTest {
         ui.onNodeWithText("Save").performClick()
         ui.waitUntil(8_000) { runBlocking { repo.textOf(shotId) == "The first paragraph of the probe." } }
         ui.onNodeWithText("Showing your corrected text. The image is unchanged.").assertExists()
+    }
+
+    @Test fun notesSortTitlesIntoTopicsWithAShortNote() {
+        val repo = app.repository
+        runBlocking {
+            val id = repo.shots.insert(Screenshot(uri = "content://ui/topics", displayName = "topics.png", sizeBytes = 1, dateAdded = 2000))
+            repo.ingest(id, "Comments\nwhich movie is this?\nReply\nIt's Lantern Harbour (2011)\n24 likes", "[]", 2, NoteMode.AUTOMATIC)
+        }
+        ui.setContent { NotesScreen(rememberNavController()) }
+        ui.onNodeWithText("Movies").performClick()
+        ui.waitUntil(8_000) { ui.onAllNodesWithText("Lantern Harbour (2011)").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("asked about in the comments", substring = true).assertExists()
+        capture("notes-movies")
+        ui.onNodeWithText("All notes").performClick()
+        capture("notes-all")
+    }
+
+    @Test fun aiReadingIsOffUntilTheUserAgrees() {
+        app.ai.removeKey()
+        ui.setContent { AiScreen(rememberNavController()) }
+        ui.onNodeWithText("Off. Nothing is sent anywhere.").assertExists()
+        capture("ai-reading")
+        assertTrue(!app.ai.current.enabled)
     }
 
     @Test fun discoveryCardFilesTheTitleUnderTheChosenCategory() {

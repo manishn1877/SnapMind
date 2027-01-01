@@ -26,7 +26,7 @@ object ScreenshotAnalyzer {
         val category = Categorizer.classify(text, fileName, watch).category
         val links = LinkExtractor.extract(text)
         // A watch list becomes watch entries, not a second free-form note.
-        val note = if (watch != null && (watch.titles.size >= 2 || watch.heading != null)) null else NoteGenerator.generate(text, category, links)
+        val note = if (watch != null && (watch.titles.size >= 2 || watch.heading != null || watch.note != null)) null else NoteGenerator.generate(text, category, links)
         return Analysis(category, Categorizer.tags(text, category), links, watch, note)
     }
 }
@@ -58,7 +58,7 @@ object NoteGenerator {
                 val code = text.lines().filter(::looksLikeCode)
                 NoteDraft(NoteKind.PROGRAMMING, heading, body("Language (guess)" to listOfNotNull(language(text)), "Code" to code.take(80), "Links" to webLinks, "Summary" to if (code.isEmpty()) gist else emptyList()))
             }
-            Category.EDUCATION -> NoteDraft(NoteKind.EDUCATION, heading, body("Topic" to listOf(heading), "Important points" to points.take(8).ifEmpty { gist }))
+            Category.EDUCATION -> NoteDraft(NoteKind.EDUCATION, heading, if (points.size >= 2) points.take(8).joinToString("\n") else Summary.brief(gist))
             Category.TRAVEL -> {
                 val refs = Regex("""\b(?:PNR|Booking (?:ID|Ref(?:erence)?)|Confirmation(?: (?:No|Code))?)\b\s*[:#\-]?\s*([A-Z0-9]{5,14})\b""", RegexOption.IGNORE_CASE).findAll(text).map { it.value }.toList()
                 NoteDraft(NoteKind.TRAVEL, heading, body("Booking" to refs, "Dates" to dates, "Links" to webLinks, "Recognised text" to lines))
@@ -75,14 +75,14 @@ object NoteGenerator {
                 "Method" to NoteFacts.section(lines, "method", "instructions", "directions", "steps"),
                 "Details" to gist,
             ), items = points.take(30))
-            Category.WEBSITES -> NoteDraft(NoteKind.LINK, heading, body("Links" to webLinks, "Details" to gist))
+            Category.WEBSITES -> NoteDraft(NoteKind.LINK, heading, listOf(Summary.brief(gist), webLinks.joinToString("\n")).filter { it.isNotBlank() }.joinToString("\n\n"))
             Category.DOCUMENTS -> NoteDraft(NoteKind.GENERAL, heading, body(
                 "Dates" to dates, "Details" to gist, "Links" to webLinks,
             ), items = points.take(30))
             else -> {
                 // Too little text is noise, not a note.
                 if (lines.sumOf { it.length } < 20) null
-                else NoteDraft(NoteKind.GENERAL, heading, body("Summary" to gist, "Dates" to dates, "Links" to webLinks), items = points.take(30))
+                else NoteDraft(NoteKind.GENERAL, heading, listOf(Summary.brief(gist), webLinks.joinToString("\n")).filter { it.isNotBlank() }.joinToString("\n\n"), items = points.take(30))
             }
         }
     }

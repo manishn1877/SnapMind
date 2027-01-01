@@ -6,6 +6,8 @@ import app.snapmind.update.UpdateMonitor
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
+import app.snapmind.ai.AiStore
+import app.snapmind.ai.AiWorker
 import app.snapmind.data.AppDatabase
 import app.snapmind.data.NoteMode
 import app.snapmind.data.Repository
@@ -20,6 +22,7 @@ import kotlinx.coroutines.launch
 
 class SnapMindApp : Application() {
     val settings by lazy { Settings(this) }
+    val ai by lazy { AiStore(this) }
     val repository by lazy { Repository(AppDatabase.create(this)) }
 
     /** Outlives screens, so a save is not cancelled by navigating away. Failures are shown, not swallowed. */
@@ -40,6 +43,9 @@ class SnapMindApp : Application() {
             repository.purgeOldTrash()
             if (!settings.current.filledV031 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillNotes(); settings.update { it.copy(filledV031 = true) } }
             if (!settings.current.tidiedV3) { repository.tidyAutoNotes(); settings.update { it.copy(tidiedV3 = true) } }
+            // Sort screenshots read by earlier versions into anime, movies, shows and words, once.
+            if (!settings.current.sortedV036 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillTopics(settings.current.askBeforeAdding, settings.current.detectVocabulary); settings.update { it.copy(sortedV036 = true) } }
+            AiWorker.enqueue(this@SnapMindApp)
         }
     }
 }

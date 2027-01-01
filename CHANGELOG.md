@@ -1,16 +1,20 @@
-## 0.3.5
-
-- Add in-app update notices and improve optional Android update notifications.
-- Require signed, tested builds before publishing releases.
-
 # Changelog
 
-## Unreleased
+## 0.3.6 (1 January 2027)
+* Comment threads: when a screenshot asks "which movie is this?" and a reply names it, the title is filed under Anime, Movies or Shows with a two-sentence note. Works on the phone, offline. A reply SnapMind is unsure of waits in Discoveries.
+* Notes has topic tabs: All notes, Anime, Movies, Shows, Words. Screenshots read by earlier versions are sorted once after updating.
+* Optional AI reading with your own API key (Google Gemini by default). Off until you agree; sends recognised text only, never images; chats, payments and documents are skipped when recognised as such.
+* Automatic notes from posts and articles are cut to two sentences; cards are quieter.
 * Reading screen: paragraphs, headings, lists, code and table rows; text size and spacing; read-aloud; save a passage to notes; remembers your place.
 * Correct recognised text without changing the image, and read one screenshot again in another language.
 * Recognition for Devanagari, Chinese, Japanese and Korean.
 * Fixes: column and table reading order; repeated values and code braces no longer dropped; Indic and Japanese search and titles; "completed" and similar words are searchable; backups keep what reminders and saved links point to.
 * Database version 3.
+
+## 0.3.5
+
+- Add in-app update notices and improve optional Android update notifications.
+- Require signed, tested builds before publishing releases.
 
 ## 0.3.4 (9 December 2026)
 * Tests: UI tests for the editor tool groups and the Discoveries inbox. CI now attaches emulator screenshots of the screens it tests.

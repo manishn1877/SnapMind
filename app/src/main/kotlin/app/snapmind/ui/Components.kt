@@ -44,7 +44,7 @@ fun SkeletonList(count: Int = 5) {
 fun SourceBadge(source: String, modifier: Modifier = Modifier) {
     val s = DataSource.from(source)
     Text(
-        when (s) { DataSource.USER -> "You"; DataSource.OCR -> "OCR · verify"; DataSource.AI -> "AI · verify"; DataSource.IMPORTED -> "Imported" },
+        when (s) { DataSource.USER -> "You"; DataSource.OCR -> "From screenshot"; DataSource.AI -> "From AI"; DataSource.IMPORTED -> "Imported" },
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier,
     )
 }

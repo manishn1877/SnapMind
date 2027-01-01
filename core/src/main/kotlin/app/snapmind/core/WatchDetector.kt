@@ -4,7 +4,7 @@ enum class Confidence { HIGH, MEDIUM, LOW }
 
 data class DetectedTitle(val title: String, val kind: MediaKind, val confidence: Confidence)
 
-data class WatchDetection(val kind: MediaKind, val titles: List<DetectedTitle>, val heading: String?)
+data class WatchDetection(val kind: MediaKind, val titles: List<DetectedTitle>, val heading: String?, val note: String? = null)
 
 object WatchDetector {
     private val kindWords: List<Pair<MediaKind, Regex>> = listOf(
@@ -55,6 +55,8 @@ object WatchDetector {
 
     /** Returns null when the text does not look like it is about titles to watch, read or play. */
     fun detect(text: String): WatchDetection? {
+        // An answered question in a comment thread is the whole point of that screenshot.
+        CommentAnswers.find(text)?.let { a -> return WatchDetection(a.kind, listOf(DetectedTitle(a.title, a.kind, a.confidence)), null, a.note) }
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         val headingIndex = lines.indexOfFirst(::isHeading)
         val heading = lines.getOrNull(headingIndex)

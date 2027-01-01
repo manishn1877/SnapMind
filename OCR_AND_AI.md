@@ -26,3 +26,14 @@ and never merges differing sequel numbers.
 * "Dates", "products" and "locations" are best-effort text matches.
 * Sensitive-text covering can miss things. Always check before sharing. Blur and pixelation can be
   partly reversible; use Redact for secrets.
+
+## Comment answers and the optional AI reader
+
+`core/CommentAnswers.kt` runs on the phone. It looks for a question ("which movie is this?", "anime name?",
+"sauce?") followed by a reply, or a caption such as "Movie name: …". It only returns words that are on screen.
+Unsure replies wait in Discoveries. It handles English questions; other wording is not recognised.
+
+The AI reader (`app/.../ai`) is off by default. It sends recognised text to an OpenAI-compatible
+`chat/completions` address with the user's key, and reads back a topic, a name and at most two sentences
+(`core/AiReading.kt`). The text is treated as data: the reply can only create an entry or a note. A name that
+does not appear in the screenshot waits for confirmation.

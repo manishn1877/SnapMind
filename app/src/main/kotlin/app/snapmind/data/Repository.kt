@@ -2,7 +2,10 @@ package app.snapmind.data
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.first
+import app.snapmind.core.AiFinding
+import app.snapmind.core.AiTopic
 import app.snapmind.core.Analysis
+import app.snapmind.core.CommentAnswers
 import app.snapmind.core.Category
 import app.snapmind.core.Confidence
 import app.snapmind.core.DetectedLink
@@ -122,17 +125,18 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     /** Adds what is clearly in the screenshot. Returns how many titles were created. Unclear things are skipped, not queued. */
     private suspend fun applyAnalysis(shotId: Long, analysis: Analysis, category: Category, confidence: Double, askFirst: Boolean = false): Int {
         var added = 0
+        val note = analysis.watch?.note
         val corrections = misc.corrections().associate { it.key to it.category }
         analysis.watch?.titles?.forEach { raw ->
             // A kind the user chose before (e.g. "this is TV, not a movie") wins over detection.
             val t = corrections["title:" + TitleNormalizer.key(raw.title)]?.let { raw.copy(kind = MediaKind.from(it)) } ?: raw
             when (val m = match(t)) {
-                is TitleMatch.Same -> { if (watch.get(m.id)?.removed != true) watch.attach(TitleScreenshot(m.id, shotId)) }
+                is TitleMatch.Same -> { if (watch.get(m.id)?.removed != true) { watch.attach(TitleScreenshot(m.id, shotId)); describe(m.id, note) } }
                 // Could be a spelling variant of a saved title or a different one: let the user decide.
-                is TitleMatch.Uncertain -> propose(shotId, t, "SIMILAR", m.id)
+                is TitleMatch.Uncertain -> propose(shotId, t, "SIMILAR", m.id, note)
                 TitleMatch.New -> when {
-                    askFirst || t.confidence == Confidence.LOW -> propose(shotId, t, if (t.confidence == Confidence.LOW) "UNSURE" else "ASK")
-                    else -> { createTitle(t.title, t.kind, shotId); added++ }
+                    askFirst || t.confidence == Confidence.LOW -> propose(shotId, t, if (t.confidence == Confidence.LOW) "UNSURE" else "ASK", body = note)
+                    else -> { describe(createTitle(t.title, t.kind, shotId), note); added++ }
                 }
             }
         }
@@ -141,10 +145,74 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         return added
     }
 
+    /** Writes the short note about a title, only where there is none, so the user's own words stay. */
+    private suspend fun describe(titleId: Long, note: String?) {
+        if (note.isNullOrBlank()) return
+        val t = watch.get(titleId) ?: return
+        if (t.notes.isBlank()) watch.updateTitle(t.copy(notes = note))
+    }
+
+    /** Files what the user's AI service picked out. Names that are not in the screenshot wait for the user. */
+    suspend fun addAiFinding(shotId: Long, f: AiFinding, askFirst: Boolean): Unit = db.withTransaction {
+        if (shots.get(shotId) == null) return@withTransaction
+        val kind = when (f.topic) {
+            AiTopic.ANIME -> MediaKind.ANIME
+            AiTopic.MOVIE -> MediaKind.MOVIE
+            AiTopic.TV -> MediaKind.TV
+            AiTopic.VOCABULARY -> {
+                if (f.grounded && vocab.byKey(f.title.trim().lowercase()) == null) saveVocab(VocabCandidate(f.title, f.note, confidence = Confidence.HIGH), shotId, DataSource.AI)
+                return@withTransaction
+            }
+            AiTopic.OTHER -> { if (f.grounded) saveAiNote(shotId, f); return@withTransaction }
+            AiTopic.NONE -> return@withTransaction
+        }
+        val t = DetectedTitle(f.title, kind, if (f.grounded) Confidence.HIGH else Confidence.LOW)
+        when (val m = match(t)) {
+            is TitleMatch.Same -> { if (watch.get(m.id)?.removed != true) { watch.attach(TitleScreenshot(m.id, shotId)); describe(m.id, f.note) } }
+            is TitleMatch.Uncertain -> propose(shotId, t, "SIMILAR", m.id, f.note)
+            TitleMatch.New -> if (askFirst || !f.grounded) propose(shotId, t, if (f.grounded) "ASK" else "UNSURE", body = f.note)
+            else describe(createTitle(f.title, kind, shotId, DataSource.AI), f.note)
+        }
+    }
+
+    /** Replaces an untouched automatic note with the AI's two sentences. The user's own notes are left alone. */
+    private suspend fun saveAiNote(shotId: Long, f: AiFinding) {
+        val mine = notes.attachments().filter { it.screenshotId == shotId }.mapNotNull { notes.get(it.noteId) }
+        val replaceable = setOf(NoteKind.GENERAL.name, NoteKind.EDUCATION.name, NoteKind.LINK.name)
+        val old = mine.firstOrNull { it.userText == null && it.trashedAt == null && it.source != DataSource.USER.name && it.kind in replaceable }
+        when {
+            old != null -> notes.update(old.copy(title = f.title, generated = f.note, source = DataSource.AI.name, updatedAt = clock()))
+            mine.isEmpty() -> {
+                val id = notes.insert(Note(kind = NoteKind.GENERAL.name, title = f.title, generated = f.note, createdAt = clock(), updatedAt = clock(), source = DataSource.AI.name))
+                notes.attach(NoteScreenshot(id, shotId))
+            }
+        }
+    }
+
+    /**
+     * Sorts screenshots that already have text into anime, movies, shows and words. Titles the user removed stay removed.
+     * Returns how many entries were added.
+     */
+    suspend fun fillTopics(askFirst: Boolean = false, vocabulary: Boolean = true): Int {
+        var added = 0
+        for (shot in shots.all()) {
+            if (shot.hidden || shot.missing) continue
+            val text = textOf(shot.id) ?: continue
+            val analysis = ScreenshotAnalyzer.analyze(text, shot.displayName)
+            added += db.withTransaction {
+                var n = 0
+                if (analysis.watch != null) n += applyAnalysis(shot.id, analysis, analysis.category, 1.0, askFirst)
+                if (vocabulary) n += applyVocab(shot.id, text, analysis)
+                n
+            }
+        }
+        return added
+    }
+
     /** Puts a detected title in the Discoveries inbox unless it is already there, saved, or was dismissed before. */
-    private suspend fun propose(shotId: Long, t: DetectedTitle, reason: String, possibleTitleId: Long? = null) {
+    private suspend fun propose(shotId: Long, t: DetectedTitle, reason: String, possibleTitleId: Long? = null, body: String? = null) {
         if (watch.all().any { it.matchKey == TitleNormalizer.key(t.title) && it.removed }) return
-        misc.suggest(Suggestion(screenshotId = shotId, type = "TITLE", label = t.title.trim(), kind = t.kind.name, possibleTitleId = possibleTitleId,
+        misc.suggest(Suggestion(screenshotId = shotId, type = "TITLE", label = t.title.trim(), kind = t.kind.name, body = body.orEmpty(), possibleTitleId = possibleTitleId,
             confidence = when (t.confidence) { Confidence.HIGH -> 0.9; Confidence.MEDIUM -> 0.65; Confidence.LOW -> 0.35 }, reason = reason))
     }
 
@@ -156,7 +224,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         val kind = when (choice) { DiscoveryChoice.ANIME -> MediaKind.ANIME; DiscoveryChoice.MOVIE -> MediaKind.MOVIE; DiscoveryChoice.TV -> MediaKind.TV; DiscoveryChoice.WORD -> null }
         if (kind != null) {
             misc.putCorrection(CorrectionRow("title:${TitleNormalizer.key(d.label)}", kind.name, clock()))
-            createTitle(d.label, kind, d.screenshotId, DataSource.USER)
+            describe(createTitle(d.label, kind, d.screenshotId, DataSource.USER), d.body)
         } else {
             if (meaning.isBlank()) return@withTransaction "A word needs a meaning"
             val key = d.label.trim().lowercase()
@@ -185,7 +253,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     private suspend fun applyVocab(shotId: Long, text: String, analysis: Analysis): Int {
         if (analysis.watch != null) return 0
         var n = 0
-        VocabDetector.detect(text).forEach { c ->
+        (listOfNotNull(CommentAnswers.word(text)) + VocabDetector.detect(text)).distinctBy { it.word.lowercase() }.forEach { c ->
             val existing = vocab.byKey(c.word.trim().lowercase())
             when {
                 existing != null && !existing.removed -> vocab.attach(VocabScreenshot(existing.id, shotId))

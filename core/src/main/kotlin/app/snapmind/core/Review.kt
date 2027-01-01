@@ -2,7 +2,7 @@ package app.snapmind.core
 
 /** Where a piece of data came from. Shown next to generated content so users can review it. */
 enum class DataSource(val label: String) {
-    USER("You"), OCR("OCR"), AI("On-device AI"), IMPORTED("Imported");
+    USER("You"), OCR("OCR"), AI("AI"), IMPORTED("Imported");
 
     companion object { fun from(name: String?) = entries.firstOrNull { it.name == name } ?: USER }
 }

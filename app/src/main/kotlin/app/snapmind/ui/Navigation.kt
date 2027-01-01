@@ -95,6 +95,7 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
             composable("collection/{id}", long) { CollectionScreen(nav, it.arguments!!.getLong("id")) }
             composable("links") { LinksScreen(nav) }
             composable("settings") { SettingsScreen(nav) }
+            composable("ai") { AiScreen(nav) }
             composable("reminders") { RemindersScreen(nav) }
             composable("duplicates") { DuplicatesScreen(nav) }
             composable("viewer/{id}", long) { ViewerScreen(nav, it.arguments!!.getLong("id")) }

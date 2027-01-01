@@ -16,7 +16,9 @@ on the device and turns them into searchable text, links, notes and watchlists.
 | | |
 |---|---|
 | **Finds screenshots** | Watches the media library, or import and share images into the app |
-| **Reads them offline** | On-device text recognition: Latin, Devanagari, Chinese, Japanese, Korean; reading view and text correction (unreleased) |
+| **Reads them offline** | On-device text recognition: Latin, Devanagari, Chinese, Japanese, Korean; reading view and text correction |
+| **Reads comment answers** | "Which movie is this?" plus the reply becomes a Movies entry with a two-sentence note |
+| **AI (optional)** | Your own API key; recognised text only, off until you agree ([PRIVACY.md](PRIVACY.md)) |
 | **Makes notes** | Shopping, programming, travel, payment, chat and general notes with checkboxes |
 | **Builds watchlists** | Anime, movies, TV, web series, documentaries, books, games; repeats merge into one entry |
 | **Respects your edits** | Re-reading never replaces your text; only you mark something watched |
@@ -25,7 +27,7 @@ on the device and turns them into searchable text, links, notes and watchlists.
 | **Notes by hand** | Quick notes, checklists, vocabulary, study, links and ideas, with no screenshot needed |
 | **Watch page** | Anime, Movies, TV Shows, Vocabulary with Planned / Watching / Completed / On hold / Dropped |
 | **Edits** | Crop, rotate, annotate, redact, stitch, collage, PDF; originals are never overwritten |
-| **Stays private** | No accounts, no analytics; internet is used only for opt-in update checks to GitHub |
+| **Stays private** | No accounts, no analytics; internet is used only for update checks and the optional AI reader |
 
 [FEATURES.md](FEATURES.md) says which of these are tested, which are only built, and what is missing.
 
@@ -37,8 +39,7 @@ on the device and turns them into searchable text, links, notes and watchlists.
   (needs a GitHub sign-in).
 
 Details and permissions: [INSTALLATION.md](INSTALLATION.md).
-Builds are signed with a temporary key, so a newer one may require uninstalling the old one, which
-erases app data. Export a backup first.
+Releases are signed with the project key, so they update in place. Export a backup before updating.
 
 ## Build
 

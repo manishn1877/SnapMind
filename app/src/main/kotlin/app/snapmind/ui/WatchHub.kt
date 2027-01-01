@@ -174,7 +174,6 @@ private fun TitleRow(nav: NavHostController, t: MediaTitle, modifier: Modifier =
                 },
                 headlineContent = { Text(t.title, textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2) },
                 supportingContent = { Text(listOfNotNull(t.year?.toString(), WatchStatus.from(t.status).label, t.genre.ifBlank { null }, t.rating?.let { "★ $it/10" }).joinToString(" · ")) },
-                trailingContent = { SourceBadge(t.source) },
                 modifier = modifier.clickable { nav.navigate("title/${t.id}") },
             )
         }
