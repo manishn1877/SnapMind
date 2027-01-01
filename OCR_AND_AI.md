@@ -9,7 +9,7 @@ Reading order, paragraphs, headings, lists, code and simple table rows are infer
 will sometimes be wrong. Corrections are stored separately from the recognised text, are used by search, and
 survive reading the screenshot again.
 
-Everything after OCR is rules. There is **no AI model**, no model download, no semantic search and no cloud call.
+Apart from the optional AI reader described below, everything after OCR is rules. SnapMind ships no AI model, downloads none and has no semantic search.
 
 ## Titles
 A list is recognised from (a) two or more names in a small built-in reference list, or (b) a heading

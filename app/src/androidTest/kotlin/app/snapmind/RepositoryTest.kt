@@ -245,6 +245,57 @@ class RepositoryTest {
         assertEquals("WATCHING", second.watch().all().single().status)
         second.close()
     }
+
+    private val thread = "Comments\nwhich movie is this?\nReply\nIt's Lantern Harbour (2011)\n24 likes"
+
+    @Test fun answeredCommentBecomesATitleWithATwoSentenceNoteAndStaysRemoved() = runBlocking {
+        read(shot(1), thread)
+        val t = repo.watch.all().single()
+        assertEquals("Lantern Harbour (2011)", t.title)
+        assertEquals("MOVIE", t.kind)
+        assertEquals("PLANNED", t.status)
+        assertTrue("asked about" in t.notes)
+        assertTrue(repo.notes.all().isEmpty())
+        repo.removeTitle(t.id)
+        repo.fillTopics()
+        assertTrue(repo.watch.all().single().removed)
+    }
+
+    @Test fun olderScreenshotsAreSortedOnce() = runBlocking {
+        read(shot(1), thread, NoteMode.MANUAL)
+        assertTrue(repo.watch.all().isEmpty())
+        assertEquals(1, repo.fillTopics())
+        assertEquals(0, repo.fillTopics())
+    }
+
+    @Test fun aiSkipsPrivateScreenshotsAndDoubtsNamesThatAreNotThere() = runBlocking {
+        val store = app.snapmind.ai.AiStore(context)
+        store.removeKey(); store.forgetDone()
+        store.save("", "", "test-key")
+        assertEquals("test-key", store.apiKey())
+        read(shot(1), "That quiet film about the keeper, Paper Lanterns, stayed with me for weeks")
+        read(shot(2), "WhatsApp\ntyping...\nType a message\nlast seen today\nok see you at 5 then")
+        val sent = mutableListOf<String>()
+        val transport = app.snapmind.ai.AiTransport { _, _, text ->
+            sent += text
+            "TOPIC: MOVIE\nTITLE: Paper Lanterns\nNOTE: A quiet film about a keeper. The post says it stayed with them."
+        }
+        // Off means nothing is sent.
+        app.snapmind.ai.AiRunner.run(repo, store, transport, false, 10)
+        assertTrue(sent.isEmpty())
+        store.setEnabled(true)
+        app.snapmind.ai.AiRunner.run(repo, store, transport, false, 10)
+        app.snapmind.ai.AiRunner.run(repo, store, transport, false, 10)
+        assertEquals(1, sent.size)
+        assertEquals("Paper Lanterns", repo.watch.all().single().title)
+        assertTrue(repo.watch.all().single().notes.startsWith("A quiet film"))
+        val invented = shot(3)
+        read(invented, "Someone described a long film with a lighthouse in it", NoteMode.MANUAL)
+        app.snapmind.ai.AiRunner.run(repo, store, { _, _, _ -> "TOPIC: MOVIE\nTITLE: Invented Name\nNOTE: A guess." }, false, 10)
+        assertEquals(1, repo.watch.all().size)
+        assertTrue(repo.discoveries().first().any { it.label == "Invented Name" })
+        store.removeKey(); store.forgetDone()
+    }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -329,56 +380,5 @@ class RepositoryV2Test {
         Backup(repo).restore(json)
         assertTrue(repo.notes.all().single().pinned); assertEquals(listOf("work"), repo.notes.labels().map { it.label })
         assertEquals("Lucid", repo.vocab.all().single().word)
-    }
-
-    private val thread = "Comments\nwhich movie is this?\nReply\nIt's Lantern Harbour (2011)\n24 likes"
-
-    @Test fun answeredCommentBecomesATitleWithATwoSentenceNoteAndStaysRemoved() = runBlocking {
-        read(shot(1), thread)
-        val t = repo.watch.all().single()
-        assertEquals("Lantern Harbour (2011)", t.title)
-        assertEquals("MOVIE", t.kind)
-        assertEquals("PLANNED", t.status)
-        assertTrue("asked about" in t.notes)
-        assertTrue(repo.notes.all().isEmpty())
-        repo.removeTitle(t.id)
-        repo.fillTopics()
-        assertTrue(repo.watch.all().single().removed)
-    }
-
-    @Test fun olderScreenshotsAreSortedOnce() = runBlocking {
-        read(shot(1), thread, NoteMode.MANUAL)
-        assertTrue(repo.watch.all().isEmpty())
-        assertEquals(1, repo.fillTopics())
-        assertEquals(0, repo.fillTopics())
-    }
-
-    @Test fun aiSkipsPrivateScreenshotsAndDoubtsNamesThatAreNotThere() = runBlocking {
-        val store = app.snapmind.ai.AiStore(context)
-        store.removeKey(); store.forgetDone()
-        store.save("", "", "test-key")
-        assertEquals("test-key", store.apiKey())
-        read(shot(1), "That quiet film about the keeper, Paper Lanterns, stayed with me for weeks")
-        read(shot(2), "WhatsApp\ntyping...\nType a message\nlast seen today\nok see you at 5 then")
-        val sent = mutableListOf<String>()
-        val transport = app.snapmind.ai.AiTransport { _, _, text ->
-            sent += text
-            "TOPIC: MOVIE\nTITLE: Paper Lanterns\nNOTE: A quiet film about a keeper. The post says it stayed with them."
-        }
-        // Off means nothing is sent.
-        app.snapmind.ai.AiRunner.run(repo, store, transport, false, 10)
-        assertTrue(sent.isEmpty())
-        store.setEnabled(true)
-        app.snapmind.ai.AiRunner.run(repo, store, transport, false, 10)
-        app.snapmind.ai.AiRunner.run(repo, store, transport, false, 10)
-        assertEquals(1, sent.size)
-        assertEquals("Paper Lanterns", repo.watch.all().single().title)
-        assertTrue(repo.watch.all().single().notes.startsWith("A quiet film"))
-        val invented = shot(3)
-        read(invented, "Someone described a long film with a lighthouse in it", NoteMode.MANUAL)
-        app.snapmind.ai.AiRunner.run(repo, store, { _, _, _ -> "TOPIC: MOVIE\nTITLE: Invented Name\nNOTE: A guess." }, false, 10)
-        assertEquals(1, repo.watch.all().size)
-        assertTrue(repo.discoveries().first().any { it.label == "Invented Name" })
-        store.removeKey(); store.forgetDone()
     }
 }
