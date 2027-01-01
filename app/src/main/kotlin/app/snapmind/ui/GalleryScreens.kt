@@ -143,23 +143,10 @@ fun GalleryScreen(nav: NavHostController) {
                             }
                         }
                     }
-                    androidx.compose.material3.Surface(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer,
-                    ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Gallery", style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text("${shown.size} of ${all.size} screenshots",
-                                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                    }
                     if (filter != "ALL" || range != "ANY" || folder != null || query.isNotBlank()) {
                         TextButton(onClick = {
                             filter = "ALL"; range = "ANY"; folder = null; query = ""; searching = false
-                        }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("Clear filters") }
+                        }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("${shown.size} of ${all.size} · Clear filters") }
                     }
                     if (access != MediaAccess.FULL) Card(Modifier.fillMaxWidth().padding(12.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,7 +179,8 @@ fun GalleryScreen(nav: NavHostController) {
                             FilterChip(selected = filter == key, onClick = { filter = key }, label = { Text(label) })
                         }
                     }
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Date and folder filters appear with search, so the pictures start near the top.
+                    if (searching || range != "ANY" || folder != null) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("ANY" to "Any date", "DAY" to "Today", "WEEK" to "7 days", "MONTH" to "30 days", "YEAR" to "This year").forEach { (k, n) -> FilterChip(range == k, { range = k }, { Text(n) }) }
                         folders.forEach { f -> FilterChip(folder == f, { folder = if (folder == f) null else f }, { Text(f) }) }
                     }

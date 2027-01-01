@@ -91,8 +91,10 @@ object CommentAnswers {
             val kind = asked ?: best.kind ?: MediaKind.MOVIE
             // Without knowing what was asked about, a guess waits for the user.
             val confidence = if (asked == null && best.kind == null) Confidence.LOW else best.confidence
-            return Answer(kind, best.title, confidence,
-                "${best.title} is the ${noun(kind)} asked about in the comments. The reply says: “${quote(best.line)}”.")
+            // Quote the reply only when it says more than the name.
+            val extra = TitleNormalizer.key(clean(best.line).replace(prefix, "$1")) != TitleNormalizer.key(best.title)
+            val second = if (extra) "The reply says: “${quote(best.line)}”." else "The question was “${quote(lines[i])}?”."
+            return Answer(kind, best.title, confidence, "${best.title} is the ${noun(kind)} asked about in the comments. $second")
         }
         for (line in lines) {
             val m = label.matchEntire(line) ?: continue

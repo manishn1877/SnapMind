@@ -160,7 +160,7 @@ class LaunchTest {
 
     @Test fun opensAndNavigates() {
         ui.onNodeWithText("SnapMind").assertExists()
-        ui.onNodeWithText("Discoveries").performClick()
+        ui.onNodeWithText("Discover").performClick()
         waitForText("Anime")
         ui.onNodeWithText("Vocabulary").performClick()
         waitForText("Flashcards")

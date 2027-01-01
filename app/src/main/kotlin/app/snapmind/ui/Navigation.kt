@@ -39,7 +39,7 @@ fun NavHostController.openShot(id: Long, among: List<Long>) {
 
 private val tabs = listOf(
     Triple("gallery", "Gallery", Icons.Filled.PhotoLibrary),
-    Triple("watchlist", "Discoveries", Icons.Filled.Checklist),
+    Triple("watchlist", "Discover", Icons.Filled.Checklist),
     Triple("notes", "Notes", Icons.Filled.Description),
     Triple("search", "Search", Icons.Filled.Search),
     Triple("more", "More", Icons.Filled.MoreHoriz),
