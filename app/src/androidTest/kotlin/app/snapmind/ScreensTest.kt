@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.snapmind.data.NoteMode
 import app.snapmind.data.Screenshot
 import app.snapmind.data.Suggestion
 import app.snapmind.editor.Tool
@@ -61,7 +62,7 @@ class ScreensTest {
         val repo = app.repository
         val shotId = runBlocking {
             val id = repo.shots.insert(Screenshot(uri = "content://ui/reader", displayName = "reader.png", sizeBytes = 1, dateAdded = 1000))
-            repo.ingest(id, "Reading probe heading\nThe frist paragraph of the probe.", "[]", 1, app.snapmind.data.NoteMode.MANUAL)
+            repo.ingest(id, "Reading probe heading\nThe frist paragraph of the probe.", "[]", 1, NoteMode.MANUAL)
             id
         }
         ui.setContent { ReaderScreen(rememberNavController(), shotId) }
