@@ -26,7 +26,10 @@ for i in $(seq 1 18); do
   if ! adb shell cat /sdcard/ui.xml | grep -q -E "Reading [0-9]+ screenshot|could not be read"; then break; fi
   if [ "$i" = 18 ]; then
     echo "Text reading did not finish"; adb shell cat /sdcard/ui.xml; echo
-    adb logcat -d | grep -v AccessibilityNodeInfoDumper | grep -E " [EWF] |SnapMind|WM-|[Mm]l[Kk]it" | tail -80; exit 1
+    echo "=== app log"; adb logcat -d --pid="$(adb shell pidof app.snapmind | tr -d '\r')" | grep -v -E "AccessibilityNodeInfoDumper|OpenGLRenderer|EGL" | tail -120
+    echo "=== work log"; adb logcat -d | grep -E "WM-|TransportRuntime|MlKit|mlkit|TextRecog" | tail -60
+    echo "=== jobs"; adb shell dumpsys jobscheduler | grep -A6 "app.snapmind" | head -60
+    exit 1
   fi
   sleep 5
 done
