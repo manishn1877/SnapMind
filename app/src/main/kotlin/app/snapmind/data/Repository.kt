@@ -99,7 +99,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             for (a in attached.filter { it.screenshotId == shot.id }) {
                 val note = notes.get(a.noteId) ?: continue
                 if (note.source != DataSource.OCR.name || note.userText != null || note.trashedAt != null || note.kind !in rewritable) continue
-                if (attached.count { it.noteId == note.id } == 1) notes.update(note.copy(generated = draft.body, updatedAt = clock()))
+                if (note.generated != draft.body && attached.count { it.noteId == note.id } == 1) notes.update(note.copy(generated = draft.body, updatedAt = clock()))
             }
         }
     }

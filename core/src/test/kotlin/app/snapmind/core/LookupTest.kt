@@ -22,6 +22,11 @@ class LookupTest {
         assertTrue(Lookup.candidates("one\ntwo words here\nThree\nFour Five\nSix Seven").isEmpty())
     }
 
+    @Test fun aShopPageIsNotAFilmListAndPlanSpeedsStay() {
+        assertTrue(Lookup.candidates("Apple Watch Series 9\nMidnight\nStarlight\nAdd to bag\nFree delivery").none { it.sure })
+        assertEquals("100 Mbps", ScreenTextCleaner.cleanText(listOf(line("100 Mbps", 0.5f))))
+    }
+
     @Test fun exactNameAndDescriptionDecideTheKind() {
         val pages = listOf(Lookup.Page("Paper Lanterns (soundtrack)", "2019 soundtrack album"), Lookup.Page("Paper Lanterns (film)", "2019 film by someone"))
         assertEquals(MediaKind.MOVIE, Lookup.match("Paper Lanterns", pages)!!.kind)

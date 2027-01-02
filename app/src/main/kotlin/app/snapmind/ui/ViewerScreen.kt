@@ -161,7 +161,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
         }
     }
     if (selecting) androidx.compose.ui.window.Dialog(onDismissRequest = { selecting = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { TextSelectLayer(nav, shot) { selecting = false } }
-    if (deleting) Confirm("Delete this image?", "It is removed from your phone, including the gallery app. This cannot be undone.", "Delete", { deleting = false }) { delete(listOf(shot)) }
+    if (deleting) Confirm("Delete this image?", if (shot.imported) "This deletes SnapMind's copy only. The picture you imported it from stays on your phone." else "It is removed from your phone, including the gallery app. This cannot be undone.", "Delete", { deleting = false }) { delete(listOf(shot)) }
     if (details) ModalBottomSheet(onDismissRequest = { details = false }) { Details(nav, shot) { details = false } }
 }
 

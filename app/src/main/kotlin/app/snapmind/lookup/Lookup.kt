@@ -108,33 +108,56 @@ object LookupRunner {
         val store = context.getSharedPreferences(DONE, Context.MODE_PRIVATE)
         val services = Services(transport)
         var searched = 0
-        for (shot in repo.shots.all()) {
+        var failure: IOException? = null
+        var failedInARow = 0
+        // Screenshots that hit a service error go last, so one bad reply cannot hold up the rest.
+        val retrying = store.getStringSet("retry", emptySet()).orEmpty()
+        for (shot in repo.shots.all().sortedBy { it.id.toString() in retrying }) {
             if (!enabled()) return false
             val done = store.getStringSet("done", emptySet()).orEmpty()
             if (shot.hidden || shot.missing || shot.id.toString() in done || Category.from(shot.category) in private) continue
             val text = repo.textOf(shot.id) ?: continue
             val candidates = Lookup.candidates(text)
             val word = if (candidates.isEmpty() || !candidates.first().sure) Lookup.soleWord(text) else null
+            var incomplete = false
+            // One service being down must not stop the others from being asked.
+            suspend fun <T> ask(request: () -> T): T? = try {
+                withContext(Dispatchers.IO) { request() }.also { failedInARow = 0 }
+            } catch (e: IOException) {
+                incomplete = true
+                failure = e
+                failedInARow++
+                null
+            }
             if (candidates.isNotEmpty() || word != null) {
-                if (searched >= limit) return true
-                if (searched > 0) delay(pauseMillis)
+                if (searched >= limit) break
                 searched++
                 var found = false
                 for (c in candidates) {
-                    val match = withContext(Dispatchers.IO) { Lookup.match(c.name, services.wikipedia(c.name)) ?: Lookup.match(c.name, services.anime(c.name)) } ?: continue
+                    if (searched > 1 || c != candidates.first()) delay(pauseMillis / 4)
+                    val match = ask { Lookup.match(c.name, services.wikipedia(c.name)) } ?: ask { Lookup.match(c.name, services.anime(c.name)) } ?: continue
                     found = true
                     val topic = when (match.kind) { MediaKind.ANIME -> AiTopic.ANIME; MediaKind.MOVIE -> AiTopic.MOVIE; else -> AiTopic.TV }
                     // Without any mention of films or shows the match is only offered, not added.
                     repo.addAiFinding(shot.id, AiFinding(topic, match.title, Lookup.noteFor(match), c.sure), askFirst)
                 }
                 if (!found && word != null) {
-                    val meaning = withContext(Dispatchers.IO) { services.meaning(word) }
+                    val meaning = ask { services.meaning(word) }
                     if (meaning != null) repo.addAiFinding(shot.id, AiFinding(AiTopic.VOCABULARY, word.replaceFirstChar { it.uppercase() }, meaning, true), false)
                 }
+                delay(pauseMillis)
             }
-            store.edit().putStringSet("done", done + shot.id.toString()).apply()
+            val failed = store.getStringSet("retry", emptySet()).orEmpty()
+            store.edit()
+                .putStringSet("done", if (incomplete) done else done + shot.id.toString())
+                .putStringSet("retry", if (incomplete) failed + shot.id.toString() else failed - shot.id.toString())
+                .apply()
+            // Probably offline: stop and let the worker try again later.
+            if (failedInARow >= 4) break
         }
-        return false
+        failure?.let { throw it }
+        // A run that stopped at the limit has more to do.
+        return searched >= limit
     }
 }
 

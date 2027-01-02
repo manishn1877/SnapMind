@@ -10,7 +10,8 @@ object Lookup {
     /** [sure] is false when nothing in the screenshot says it is about films or shows. */
     data class Candidate(val name: String, val sure: Boolean)
 
-    private val hint = Regex("""\b(?:anime|manga|movies?|films?|series|seasons?|episodes?|watch(?:ed|ing|list)?|netflix|crunchyroll|imdb|k-?drama|sauce|ott|trailer)\b""", RegexOption.IGNORE_CASE)
+    // "Watch" or "series" alone are not enough: a shop page for a watch is not a film list.
+    private val hint = Regex("""\b(?:anime|manga|movies?|films?|episodes?|netflix|crunchyroll|imdb|k-?drama|sauce|trailer|to watch|watch ?list|must[- ]watch|(?:web|tv) series|season \d+)\b""", RegexOption.IGNORE_CASE)
     private val numbering = Regex("""^\s*(?:\d{1,2}\s*[.)\]:-]|[•*·▶►-])\s*""")
     private val yearSuffix = Regex("""\s*\((?:19|20)\d\d\)\s*$""")
 

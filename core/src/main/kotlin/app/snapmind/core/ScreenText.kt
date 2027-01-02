@@ -22,7 +22,8 @@ object ScreenTextCleaner {
 
     // Everything a status bar can hold, even when the recogniser merges it into one line.
     private val statusBits = Regex("""\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?|\d+(?:\.\d+)?\s?(?:[kmg]i?b/?s|[kmg]bps)|\d{1,3}\s?%|[345]g\+?|\blte\+?|volte|vowifi|wi-?fi|\bvpn\b|\bnfc\b|\bsos\b""", RegexOption.IGNORE_CASE)
-    private val dataSpeed = Regex("""^\W*\d+(?:\.\d+)?\s?(?:[kmg]i?b/s|[kmg]bps)\W*$""", RegexOption.IGNORE_CASE)
+    // Kilo units only: "100 Mbps" in the middle of a screen is usually a plan or a spec, not the status bar.
+    private val dataSpeed = Regex("""^\W*\d+(?:\.\d+)?\s?(?:ki?b/s|kbps)\W*$""", RegexOption.IGNORE_CASE)
 
     fun isStatusBarText(l: OcrLine): Boolean {
         val t = l.text.trim()
