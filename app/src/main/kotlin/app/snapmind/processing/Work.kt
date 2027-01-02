@@ -89,7 +89,18 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
     override suspend fun doWork(): Result {
         val app = applicationContext.app
         val repo = app.repository
-        Ocr(OcrScript.from(app.settings.current.ocrScript)).use { ocr ->
+        val reader = try {
+            Ocr(OcrScript.from(app.settings.current.ocrScript))
+        } catch (e: Exception) {
+            // Without a recogniser nothing can be read. Say so instead of leaving everything "waiting".
+            Log.e("SnapMind", "Text recognition could not start", e)
+            for (waiting in repo.shots.pending(Int.MAX_VALUE)) {
+                val shot = repo.shots.get(waiting.id) ?: continue
+                repo.shots.update(shot.copy(ocrState = OcrState.FAILED, ocrError = "Text reader could not start (${e.javaClass.simpleName})"))
+            }
+            return Result.failure()
+        }
+        reader.use { ocr ->
             // Everything waiting is read in this run, and a failing image gets its three tries right away.
             // Handing failures to WorkManager's delayed retry used to leave the whole queue waiting.
             repeat(MAX_ATTEMPTS) {
