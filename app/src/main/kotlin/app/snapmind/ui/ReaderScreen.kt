@@ -1,5 +1,7 @@
 package app.snapmind.ui
 
+import app.snapmind.lookup.LookupRunner
+import app.snapmind.lookup.LookupWorker
 import android.content.Context
 import android.net.Uri
 import android.speech.tts.TextToSpeech
@@ -230,8 +232,8 @@ private suspend fun readAgain(context: Context, id: Long, script: OcrScript) {
             val prefs = app.settings.current
             repo.ingest(id, r.text, r.boxesJson(), r.hash, prefs.noteMode, prefs.confidenceThreshold.toDouble(), prefs.detectVocabulary, prefs.askBeforeAdding,
                 autoNotes = false, verifyOnline = prefs.lookup == "on")
-            app.snapmind.lookup.LookupRunner.again(app, id)
-            app.snapmind.lookup.LookupWorker.enqueue(app)
+            LookupRunner.again(app, id)
+            LookupWorker.enqueue(app)
         }
     }
 }
