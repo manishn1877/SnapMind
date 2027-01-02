@@ -136,7 +136,7 @@ fun DiscoveryInbox(nav: androidx.navigation.NavHostController, items: List<Sugge
                                 FilledTonalButton(
                                     onClick = { choose(d, c) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp),
                                     colors = if (c == suggested) androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(),
-                                ) { Text(c.label.substringBefore(' '), maxLines = 1, style = MaterialTheme.typography.labelMedium) }
+                                ) { Text(if (c == DiscoveryChoice.WORD) "Word" else c.label.substringBefore(' '), maxLines = 1, style = MaterialTheme.typography.labelMedium) }
                             }
                         }
                     }

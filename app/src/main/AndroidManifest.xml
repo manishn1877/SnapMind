@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Used for two things, both chosen by the user: checking GitHub Releases for a new SnapMind, and, if AI
+    <!-- Used only for things the user chooses: update checks on GitHub; free title lookup (possible names and single words to Wikipedia, AniList and a dictionary); and, if AI
          reading is turned on with the user's own key, sending recognised text (never images) to that service.
          No analytics or accounts. -->
     <uses-permission android:name="android.permission.INTERNET" />

@@ -21,6 +21,7 @@ import app.snapmind.data.Screenshot
 import app.snapmind.ui.AiScreen
 import app.snapmind.ui.NotesScreen
 import app.snapmind.ui.SettingsScreen
+import app.snapmind.ui.ViewerScreen
 import app.snapmind.data.Suggestion
 import app.snapmind.editor.Tool
 import app.snapmind.ui.DiscoveryInbox
@@ -102,6 +103,16 @@ class ScreensTest {
         ui.onNodeWithText("Off. Nothing is sent anywhere.").assertExists()
         capture("ai-reading")
         assertTrue(!app.ai.current.enabled)
+    }
+
+    @Test fun viewerKeepsItsActionsAtTheBottom() {
+        val shotId = runBlocking {
+            app.repository.shots.insert(Screenshot(uri = "content://ui/viewer", displayName = "viewer.png", sizeBytes = 1, dateAdded = 3000))
+        }
+        ui.setContent { ViewerScreen(rememberNavController(), shotId) }
+        ui.waitUntil(8_000) { ui.onAllNodesWithText("Delete").fetchSemanticsNodes().isNotEmpty() }
+        listOf("Share", "Edit", "Text", "Read", "Info").forEach { ui.onNodeWithText(it).assertExists() }
+        capture("viewer")
     }
 
     @Test fun settingsAreGrouped() {

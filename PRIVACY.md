@@ -1,6 +1,6 @@
 # Privacy
 
-* `INTERNET` is declared for two things, both your choice.
+* `INTERNET` is declared for three things, all your choice.
 * **Updates:** checking GitHub Releases for a new SnapMind and downloading it. It happens only when you tap "Check for updates", or daily if you switch that on (off by default).
   Only a plain HTTPS request to GitHub is made; no screenshots, text, notes or identifiers are sent.
   Cleartext traffic is disabled. See docs/UPDATES.md.
@@ -9,6 +9,10 @@
   Images and file names are not sent. Screenshots recognised as chats, payments or documents are skipped,
   but that check is a guess and can miss some. The service's own data terms apply. The key is encrypted
   with the Android Keystore and is not part of backups. Turning it off stops sending.
+* **Free online sorting (off until you agree):** possible film or show names are sent to Wikipedia and AniList,
+  and a single word to dictionaryapi.dev, over HTTPS. Images and the full text are not sent. A "possible name"
+  is picked by rules and can occasionally be some other short line. Screenshots recognised as chats, payments,
+  documents or hidden are skipped, but that check is a guess. Turn it off in Settings.
 * No accounts, analytics or crash reporting. SnapMind ships with no API key.
 * Cloud backup and device transfer of app data are disabled.
 * New-screenshot notices contain no screenshot text. Reminder titles are hidden on the lock screen.

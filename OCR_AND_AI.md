@@ -27,6 +27,12 @@ and never merges differing sequel numbers.
 * Sensitive-text covering can miss things. Always check before sharing. Blur and pixelation can be
   partly reversible; use Redact for secrets.
 
+## Free online sorting
+
+Off until the user agrees. `core/Lookup.kt` picks short name-like lines; `app/.../lookup` checks them against
+Wikipedia page descriptions and AniList, and a lone word against dictionaryapi.dev. Only an exact name counts.
+It is not an AI model. ML Kit's recognition models cannot be trained by the app.
+
 ## Comment answers and the optional AI reader
 
 `core/CommentAnswers.kt` runs on the phone. It looks for a question ("which movie is this?", "anime name?",

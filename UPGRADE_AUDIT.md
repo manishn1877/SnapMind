@@ -64,6 +64,13 @@ core tests, debug and release builds, lint, 40 emulator tests (Android 14, 0 fai
 test passed. The 80 core tests also pass locally. arm64 APK: 17.7 MB (v0.3.5: 15.3 MB). Not tested:
 physical phone, TalkBack, font scaling, tablets, read-aloud, Chinese/Japanese/Korean recognition.
 
+## 0.3.7 round
+
+Found: releases 0.3.5 and 0.3.6 could not recognise text. AGP 9's R8 removed ML Kit's registrar constructors;
+emulator tests ran only unshrunk builds and the smoke test did not wait for reading to finish. Fixed with keep
+rules; the smoke test now fails if reading does not finish or a background job throws. Added twelve random-tap
+runs on the release build. Still not verified: a physical phone and real social-media screenshots.
+
 ## 0.3.6 round
 
 Added: comment-answer detection on the phone, topic tabs in Notes, two-sentence automatic notes, optional AI

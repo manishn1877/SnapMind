@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -66,7 +65,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -93,7 +91,6 @@ fun NotesScreen(nav: NavHostController) {
     val trashed by live(emptyList<Note>()) { repo.notes.observeTrashed() }
     val labels by live(emptyList<NoteLabel>()) { repo.notes.observeLabels() }
     val allItems by live(emptyList<NoteItem>()) { repo.notes.observeAllItems() }
-    var query by rememberSaveable { mutableStateOf("") }
     var shelf by rememberSaveable { mutableStateOf(Shelf.NOTES) }
     var label by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
@@ -115,12 +112,9 @@ fun NotesScreen(nav: NavHostController) {
         Shelf.ARCHIVE -> notes.orEmpty().filter { it.archived }
         Shelf.TRASH -> trashed
     }
-    val q = query.trim().lowercase()
     val shown = source.filter { n ->
         (label == null || label in labelsByNote[n.id].orEmpty()) &&
-            (kind == null || n.kind == kind) &&
-            (q.isEmpty() || n.title.lowercase().contains(q) || n.content.visible.lowercase().contains(q) ||
-                itemsByNote[n.id].orEmpty().any { it.text.lowercase().contains(q) } || labelsByNote[n.id].orEmpty().any { it.lowercase().contains(q) })
+            (kind == null || n.kind == kind)
     }.let { list ->
         when (prefs.notesSort) {
             "CREATED" -> list.sortedByDescending { it.createdAt }
@@ -199,12 +193,6 @@ fun NotesScreen(nav: NavHostController) {
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {
                 Column {
-                    OutlinedTextField(
-                        query, { query = it }, label = { Text("Search notes") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search") } },
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    )
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Shelf.entries.forEach { s -> FilterChip(shelf == s, { shelf = s; selected = emptySet() }, { Text(s.name.lowercase().replaceFirstChar { it.uppercase() } + if (s == Shelf.TRASH && trashed.isNotEmpty()) " (${trashed.size})" else "") }) }
                         allLabels.forEach { l -> FilterChip(label == l, { label = if (label == l) null else l }, { Text("#$l") }) }
@@ -223,7 +211,7 @@ fun NotesScreen(nav: NavHostController) {
                 if (shown.isEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
                     Empty(
                         when {
-                            q.isNotEmpty() || label != null || kind != null -> "No notes match. Clear the search or filters."
+                            label != null || kind != null -> "No notes match. Clear the filters."
                             shelf == Shelf.ARCHIVE -> "Archived notes appear here."
                             shelf == Shelf.TRASH -> "Trash is empty."
                             else -> "No notes yet. Tap New to write one, or turn a screenshot into a note from its viewer."

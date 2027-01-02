@@ -1,5 +1,9 @@
 package app.snapmind.ui
 
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,7 +89,7 @@ fun SettingsScreen(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text("Notes", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                 supportingContent = { Text("How notes are made") },
-                trailingContent = { Text(if (open == "Notes") "▴" else "▾") },
+                trailingContent = { Icon(if (open == "Notes") Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null) },
                 modifier = Modifier.clickable { open = if (open == "Notes") "" else "Notes" },
             )
         }
@@ -106,7 +110,7 @@ fun SettingsScreen(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text("Screenshots", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                 supportingContent = { Text("Finding new ones and notifications") },
-                trailingContent = { Text(if (open == "Screenshots") "▴" else "▾") },
+                trailingContent = { Icon(if (open == "Screenshots") Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null) },
                 modifier = Modifier.clickable { open = if (open == "Screenshots") "" else "Screenshots" },
             )
         }
@@ -139,7 +143,7 @@ fun SettingsScreen(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text("Appearance", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                 supportingContent = { Text("Theme, colour, layout") },
-                trailingContent = { Text(if (open == "Appearance") "▴" else "▾") },
+                trailingContent = { Icon(if (open == "Appearance") Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null) },
                 modifier = Modifier.clickable { open = if (open == "Appearance") "" else "Appearance" },
             )
         }
@@ -155,7 +159,7 @@ fun SettingsScreen(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text("Reading and sorting", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                 supportingContent = { Text("Lookup, AI, language, titles and words") },
-                trailingContent = { Text(if (open == "Reading and sorting") "▴" else "▾") },
+                trailingContent = { Icon(if (open == "Reading and sorting") Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null) },
                 modifier = Modifier.clickable { open = if (open == "Reading and sorting") "" else "Reading and sorting" },
             )
         }
@@ -182,7 +186,7 @@ fun SettingsScreen(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text("Updates", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                 supportingContent = { Text("New versions") },
-                trailingContent = { Text(if (open == "Updates") "▴" else "▾") },
+                trailingContent = { Icon(if (open == "Updates") Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null) },
                 modifier = Modifier.clickable { open = if (open == "Updates") "" else "Updates" },
             )
         }
@@ -194,7 +198,7 @@ fun SettingsScreen(nav: NavHostController) {
             ListItem(
                 headlineContent = { Text("Privacy and data", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
                 supportingContent = { Text("Backup, restore, permissions") },
-                trailingContent = { Text(if (open == "Privacy and data") "▴" else "▾") },
+                trailingContent = { Icon(if (open == "Privacy and data") Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null) },
                 modifier = Modifier.clickable { open = if (open == "Privacy and data") "" else "Privacy and data" },
             )
         }

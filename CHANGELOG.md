@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7 (2 January 2027)
+* Fixed: text recognition crashed in release builds since 0.3.5 (code shrinking removed parts of ML Kit).
+* Three tabs: Gallery, Library, More. Search and topic lists, including Others, are in Library.
+* Reading is automatic; Run and Stop are gone.
+* Viewer actions are at the bottom, with Delete (also removes the image from the phone gallery).
+* Optional free online sorting through Wikipedia, AniList and dictionaryapi.dev.
+* Status-bar and filler lines are removed from recognised text and notes.
+* Settings are grouped.
+
 ## 0.3.6 (1 January 2027)
 * Comment threads: when a screenshot asks "which movie is this?" and a reply names it, the title is filed under Anime, Movies or Shows with a two-sentence note. Works on the phone, offline. A reply SnapMind is unsure of waits in Discoveries.
 * Notes has topic tabs: All notes, Anime, Movies, Shows, Words. Screenshots read by earlier versions are sorted once after updating.

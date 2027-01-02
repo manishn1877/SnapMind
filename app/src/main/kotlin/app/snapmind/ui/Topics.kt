@@ -118,7 +118,7 @@ fun LookupCard() {
     Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Sort anime, movies and words for you?", style = MaterialTheme.typography.titleMedium)
-            Text("Free, no account. Only possible names and single words from your screenshots are sent to Wikipedia, AniList and a dictionary, never images or full text. Chats, payments and documents are skipped when recognised.", style = MaterialTheme.typography.bodyMedium)
+            Text("Free. Sends only possible names and single words to Wikipedia, AniList and a dictionary, never images. Recognised chats, payments and documents are skipped.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { app.settings.update { it.copy(lookup = "on") }; LookupWorker.enqueue(app) }) { Text("Turn on") }
                 TextButton(onClick = { app.settings.update { it.copy(lookup = "off") } }) { Text("Not now") }

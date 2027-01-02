@@ -17,6 +17,7 @@ on the device and turns them into searchable text, links, notes and watchlists.
 |---|---|
 | **Finds screenshots** | Watches the media library, or import and share images into the app |
 | **Reads them offline** | On-device text recognition: Latin, Devanagari, Chinese, Japanese, Korean; reading view and text correction |
+| **Sorts titles (optional)** | Free lookup of names and single words on Wikipedia, AniList and a dictionary; off until you agree |
 | **Reads comment answers** | "Which movie is this?" plus the reply becomes a Movies entry with a two-sentence note |
 | **AI (optional)** | Your own API key; recognised text only, off until you agree ([PRIVACY.md](PRIVACY.md)) |
 | **Makes notes** | Shopping, programming, travel, payment, chat and general notes with checkboxes |
@@ -27,7 +28,7 @@ on the device and turns them into searchable text, links, notes and watchlists.
 | **Notes by hand** | Quick notes, checklists, vocabulary, study, links and ideas, with no screenshot needed |
 | **Watch page** | Anime, Movies, TV Shows, Vocabulary with Planned / Watching / Completed / On hold / Dropped |
 | **Edits** | Crop, rotate, annotate, redact, stitch, collage, PDF; originals are never overwritten |
-| **Stays private** | No accounts, no analytics; internet is used only for update checks and the optional AI reader |
+| **Stays private** | No accounts, no analytics; internet is used only for update checks, the optional lookup and the optional AI reader |
 
 [FEATURES.md](FEATURES.md) says which of these are tested, which are only built, and what is missing.
 
