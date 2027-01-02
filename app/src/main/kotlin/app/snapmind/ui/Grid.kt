@@ -191,10 +191,7 @@ private fun SelectionBar(chosen: List<Screenshot>, collectionId: Long?, clear: (
     // Oldest first is the natural order for stitching and documents.
     val ordered = chosen.sortedBy { it.dateAdded }.map { Uri.parse(it.uri) }
 
-    val systemDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
-        Work.scanNow(context)
-        clear()
-    }
+    val delete = rememberDeleter(clear)
 
     fun create(label: String, block: suspend () -> String) {
         clear()
@@ -213,29 +210,6 @@ private fun SelectionBar(chosen: List<Screenshot>, collectionId: Long?, clear: (
         }
     }
 
-    fun deleteOriginals() {
-        app.scope.launch {
-            val (own, media) = chosen.partition { it.imported }
-            own.forEach { s -> withContext(Dispatchers.IO) { Uri.parse(s.uri).path?.let { File(it).delete() } }; repo.shots.hide(listOf(s.id)) }
-            val uris = media.map { Uri.parse(it.uri) }
-            if (uris.isEmpty()) { clear(); return@launch }
-            if (Build.VERSION.SDK_INT >= 30) {
-                systemDelete.launch(IntentSenderRequest.Builder(MediaStore.createDeleteRequest(context.contentResolver, uris).intentSender).build())
-            } else {
-                try {
-                    uris.forEach { context.contentResolver.delete(it, null, null) }
-                    Work.scanNow(context)
-                    clear()
-                } catch (e: SecurityException) {
-                    if (Build.VERSION.SDK_INT >= 29 && e is RecoverableSecurityException) {
-                        toast(app, "Allow access, then delete again")
-                        systemDelete.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
-                    } else toast(app, "Android did not allow deleting these files")
-                }
-            }
-        }
-    }
-
     Surface(tonalElevation = 4.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = clear) { Icon(Icons.Filled.Close, "Clear selection") }
@@ -248,7 +222,7 @@ private fun SelectionBar(chosen: List<Screenshot>, collectionId: Long?, clear: (
     }
     if (folders) CollectionPicker(ids, onDismiss = { folders = false })
     if (tagging) TextPrompt("Add tag", label = "Tag", onDismiss = { tagging = false }) { tag -> app.scope.launch { ids.forEach { repo.addTag(it, tag) } }; clear() }
-    if (deleting) Confirm("Delete original files?", "${chosen.size} image file(s) will be permanently deleted from this device. This cannot be undone.", "Delete", { deleting = false }) { deleteOriginals() }
+    if (deleting) Confirm("Delete original files?", "${chosen.size} image file(s) will be permanently deleted from this device. This cannot be undone.", "Delete", { deleting = false }) { delete(chosen) }
     if (more) {
         val options = mutableListOf<Pair<String, () -> Unit>>(
             "Add tag" to { tagging = true },
@@ -323,4 +297,41 @@ private fun AlertDialogList(title: String, options: List<Pair<String, () -> Unit
         confirmButton = { androidx.compose.material3.TextButton(onClick = onNew) { Text("New collection") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * Deletes image files from the phone, so they leave the gallery app too. Android shows its own
+ * confirmation for pictures SnapMind did not create.
+ */
+@Composable
+fun rememberDeleter(done: () -> Unit): (List<Screenshot>) -> Unit {
+    val context = LocalContext.current
+    val app = context.app
+    val repo = app.repository
+    val systemDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        Work.scanNow(context)
+        done()
+    }
+    return { chosen ->
+        app.scope.launch {
+            val (own, media) = chosen.partition { it.imported }
+            own.forEach { s -> withContext(Dispatchers.IO) { Uri.parse(s.uri).path?.let { File(it).delete() } }; repo.shots.hide(listOf(s.id)) }
+            val uris = media.map { Uri.parse(it.uri) }
+            if (uris.isEmpty()) done()
+            else if (Build.VERSION.SDK_INT >= 30) {
+                systemDelete.launch(IntentSenderRequest.Builder(MediaStore.createDeleteRequest(context.contentResolver, uris).intentSender).build())
+            } else {
+                try {
+                    uris.forEach { context.contentResolver.delete(it, null, null) }
+                    Work.scanNow(context)
+                    done()
+                } catch (e: SecurityException) {
+                    if (Build.VERSION.SDK_INT >= 29 && e is RecoverableSecurityException) {
+                        toast(app, "Allow access, then delete again")
+                        systemDelete.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
+                    } else toast(app, "Android did not allow deleting these files")
+                }
+            }
+        }
+    }
 }

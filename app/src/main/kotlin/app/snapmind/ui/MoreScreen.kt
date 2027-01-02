@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Link
@@ -31,6 +32,7 @@ private data class MoreItem(val route: String, val title: String, val hint: Stri
 @Composable
 fun MoreScreen(nav: NavHostController) {
     val items = listOf(
+        MoreItem("watchlist", "Watch lists", "Progress, ratings and titles to confirm", Icons.Filled.Checklist),
         MoreItem("collections", "Collections", "Albums you make", Icons.Filled.Collections),
         MoreItem("links", "Links", "Web addresses found in screenshots", Icons.Filled.Link),
         MoreItem("reminders", "Reminders", "Things to look at later", Icons.Filled.Notifications),

@@ -33,9 +33,9 @@ object ScreenshotAnalyzer {
 
 object NoteGenerator {
     fun generate(text: String, category: Category, links: List<DetectedLink> = LinkExtractor.extract(text)): NoteDraft? {
-        val lines = Extractors.meaningfulLines(text)
+        val lines = Noise.content(Extractors.meaningfulLines(text))
         if (lines.isEmpty()) return null
-        val heading = Extractors.heading(text) ?: lines.first().take(80)
+        val heading = Extractors.heading(text)?.takeUnless(Noise::isFiller) ?: lines.first().take(80)
         val webLinks = links.filter { it.type == LinkType.WEB }.map { it.value }
         val prices = Extractors.prices(text)
         val dates = Extractors.dates(text)

@@ -171,6 +171,7 @@ jobs:
             ./gradlew :app:connectedDebugAndroidTest --console=plain
             ./scripts/ui-shots.sh
             ./scripts/smoke.sh
+            ./scripts/bots.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:

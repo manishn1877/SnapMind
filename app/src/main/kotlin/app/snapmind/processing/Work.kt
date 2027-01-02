@@ -14,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.snapmind.ai.AiWorker
+import app.snapmind.lookup.LookupWorker
 import app.snapmind.app
 import app.snapmind.data.OcrState
 import kotlinx.coroutines.CancellationException
@@ -50,8 +51,9 @@ object Work {
         WorkManager.getInstance(context).enqueueUniqueWork(SCAN, ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<ScanWorker>().build())
     }
 
-    fun readText(context: Context) {
-        WorkManager.getInstance(context).enqueueUniqueWork(OCR, ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<OcrWorker>().build())
+    /** [restart] drops any queued or delayed run and starts afresh. */
+    fun readText(context: Context, restart: Boolean = false) {
+        WorkManager.getInstance(context).enqueueUniqueWork(OCR, if (restart) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<OcrWorker>().build())
     }
 
     fun cancelReading(context: Context) {
@@ -87,34 +89,34 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
     override suspend fun doWork(): Result {
         val app = applicationContext.app
         val repo = app.repository
-        var failures = 0
         Ocr(OcrScript.from(app.settings.current.ocrScript)).use { ocr ->
-            // Bounded per run; the worker re-queues itself while work remains.
-            for (shot in repo.shots.pending(BATCH)) {
-                if (isStopped) return Result.retry()
-                try {
-                    val result = ocr.read(applicationContext, Uri.parse(shot.uri))
-                    repo.ingest(shot.id, result.text, result.boxesJson(), result.hash, app.settings.current.noteMode,
-                        app.settings.current.confidenceThreshold.toDouble(), app.settings.current.detectVocabulary, app.settings.current.askBeforeAdding)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w("SnapMind", "Text recognition failed for screenshot ${shot.id}", e)
-                    val attempts = shot.ocrAttempts + 1
-                    repo.shots.update(shot.copy(ocrAttempts = attempts, ocrState = if (attempts >= 3) OcrState.FAILED else OcrState.PENDING, ocrError = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}"))
-                    failures++
-                } catch (e: OutOfMemoryError) {
-                    Log.w("SnapMind", "Image too large to read: ${shot.id}", e)
-                    repo.shots.update(shot.copy(ocrState = OcrState.FAILED, ocrError = "Image too large to read"))
+            // Everything waiting is read in this run, and a failing image gets its three tries right away.
+            // Handing failures to WorkManager's delayed retry used to leave the whole queue waiting.
+            repeat(MAX_ATTEMPTS) {
+                for (waiting in repo.shots.pending(Int.MAX_VALUE)) {
+                    if (isStopped) return Result.retry()
+                    val shot = repo.shots.get(waiting.id) ?: continue
+                    try {
+                        val result = ocr.read(applicationContext, Uri.parse(shot.uri))
+                        repo.ingest(shot.id, result.text, result.boxesJson(), result.hash, app.settings.current.noteMode,
+                            app.settings.current.confidenceThreshold.toDouble(), app.settings.current.detectVocabulary, app.settings.current.askBeforeAdding)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w("SnapMind", "Text recognition failed for screenshot ${shot.id}", e)
+                        val attempts = shot.ocrAttempts + 1
+                        repo.shots.update(shot.copy(ocrAttempts = attempts, ocrState = if (attempts >= MAX_ATTEMPTS) OcrState.FAILED else OcrState.PENDING, ocrError = "${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}"))
+                    } catch (e: OutOfMemoryError) {
+                        Log.w("SnapMind", "Image too large to read: ${shot.id}", e)
+                        repo.shots.update(shot.copy(ocrState = OcrState.FAILED, ocrError = "Image too large to read"))
+                    }
                 }
             }
         }
-        if (repo.shots.pending(1).isNotEmpty()) {
-            if (failures > 0) return Result.retry()
-            Work.readText(applicationContext)
-        } else AiWorker.enqueue(applicationContext)
+        LookupWorker.enqueue(applicationContext)
+        AiWorker.enqueue(applicationContext)
         return Result.success()
     }
 
-    private companion object { const val BATCH = 25 }
+    private companion object { const val MAX_ATTEMPTS = 3 }
 }

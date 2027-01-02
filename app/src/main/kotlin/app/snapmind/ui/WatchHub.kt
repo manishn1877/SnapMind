@@ -72,7 +72,7 @@ fun WatchlistScreen(nav: NavHostController) {
     val tab = tabs[tabIndex.coerceIn(0, tabs.lastIndex)]
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Discoveries") })
+            TopAppBar(title = { Text("Watch lists") }, navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(

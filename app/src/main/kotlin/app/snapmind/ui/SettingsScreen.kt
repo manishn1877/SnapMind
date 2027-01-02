@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import app.snapmind.data.Backup
+import app.snapmind.lookup.LookupWorker
 import app.snapmind.data.NoteMode
 import app.snapmind.data.OcrState
 import app.snapmind.processing.OcrScript
@@ -37,6 +38,7 @@ fun SettingsScreen(nav: NavHostController) {
     val repo = app.repository
     val prefs by live(app.settings.current) { app.settings.prefs }
     var dialog by remember { mutableStateOf("") }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var restoreFrom by remember { mutableStateOf<Uri?>(null) }
 
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -79,7 +81,15 @@ fun SettingsScreen(nav: NavHostController) {
     }
 
     ListPage("Settings", back = { nav.popBackStack() }) {
-        item { SectionTitle("Notes from screenshots") }
+        item {
+            ListItem(
+                headlineContent = { Text("Notes", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
+                supportingContent = { Text("How notes are made") },
+                trailingContent = { Text(if (open == "Notes") "▴" else "▾") },
+                modifier = Modifier.clickable { open = if (open == "Notes") "" else "Notes" },
+            )
+        }
+        if (open == "Notes") {
         NoteMode.entries.filter { it != NoteMode.SUGGESTION }.forEach { mode ->
             item {
                 ListItem(
@@ -90,7 +100,17 @@ fun SettingsScreen(nav: NavHostController) {
                 )
             }
         }
-        item { SectionTitle("Detection") }
+        }
+        item { androidx.compose.material3.HorizontalDivider() }
+        item {
+            ListItem(
+                headlineContent = { Text("Screenshots", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
+                supportingContent = { Text("Finding new ones and notifications") },
+                trailingContent = { Text(if (open == "Screenshots") "▴" else "▾") },
+                modifier = Modifier.clickable { open = if (open == "Screenshots") "" else "Screenshots" },
+            )
+        }
+        if (open == "Screenshots") {
         item {
             ListItem(
                 headlineContent = { Text("Notify me about new screenshots") },
@@ -113,13 +133,40 @@ fun SettingsScreen(nav: NavHostController) {
             )
         }
         item { ListItem(headlineContent = { Text("Scan for screenshots now") }, modifier = Modifier.clickable { Work.scanNow(context); toast(context, "Scanning") }) }
-        item { SectionTitle("Appearance") }
+        }
+        item { androidx.compose.material3.HorizontalDivider() }
+        item {
+            ListItem(
+                headlineContent = { Text("Appearance", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
+                supportingContent = { Text("Theme, colour, layout") },
+                trailingContent = { Text(if (open == "Appearance") "▴" else "▾") },
+                modifier = Modifier.clickable { open = if (open == "Appearance") "" else "Appearance" },
+            )
+        }
+        if (open == "Appearance") {
         item { ListItem(headlineContent = { Text("Theme") }, supportingContent = { Text(prefs.theme.name.lowercase().replaceFirstChar { it.uppercase() }) }, modifier = Modifier.clickable { dialog = "theme" }) }
         item { ListItem(headlineContent = { Text("Dynamic colour (Android 12+)") }, trailingContent = { Switch(prefs.dynamicColor, { on -> app.settings.update { it.copy(dynamicColor = on) } }) }) }
         item { ListItem(headlineContent = { Text("Accent colour") }, supportingContent = { Text(Accents[prefs.accent]) }, modifier = Modifier.clickable { dialog = "accent" }) }
         item { ListItem(headlineContent = { Text("Compact layout") }, supportingContent = { Text("Tighter spacing in lists and note cards.") }, trailingContent = { Switch(prefs.compact, { on -> app.settings.update { it.copy(compact = on) } }) }) }
         item { ListItem(headlineContent = { Text("Reduce animations") }, supportingContent = { Text("Stops loading shimmer and decorative motion.") }, trailingContent = { Switch(prefs.reduceAnimations, { on -> app.settings.update { it.copy(reduceAnimations = on) } }) }) }
-        item { SectionTitle("Text recognition and intelligence") }
+        }
+        item { androidx.compose.material3.HorizontalDivider() }
+        item {
+            ListItem(
+                headlineContent = { Text("Reading and sorting", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
+                supportingContent = { Text("Lookup, AI, language, titles and words") },
+                trailingContent = { Text(if (open == "Reading and sorting") "▴" else "▾") },
+                modifier = Modifier.clickable { open = if (open == "Reading and sorting") "" else "Reading and sorting" },
+            )
+        }
+        if (open == "Reading and sorting") {
+        item {
+            ListItem(
+                headlineContent = { Text("Sort titles and words online (free)") },
+                supportingContent = { Text("Sends only possible names and single words to Wikipedia, AniList and a dictionary.") },
+                trailingContent = { Switch(prefs.lookup == "on", { on -> app.settings.update { it.copy(lookup = if (on) "on" else "off") }; if (on) LookupWorker.enqueue(app) else LookupWorker.cancel(app) }) },
+            )
+        }
         item { ListItem(headlineContent = { Text("AI reading (optional)") }, supportingContent = { Text(if (app.ai.current.enabled) "On · sends recognised text to ${app.ai.current.host}" else "Off · use your own API key for posts and articles") }, modifier = Modifier.clickable { nav.navigate("ai") }) }
         item { ListItem(headlineContent = { Text("Sort screenshots into topics now") }, supportingContent = { Text("Anime, movies, shows and words, from text already read.") }, modifier = Modifier.clickable { app.scope.launch { val n = repo.fillTopics(prefs.askBeforeAdding, prefs.detectVocabulary); toast(app, if (n == 0) "Nothing new to add" else "$n added") } }) }
         item { ListItem(headlineContent = { Text("How sure before SnapMind decides") }, supportingContent = { Text(when { prefs.confidenceThreshold >= 0.65f -> "Strict · asks more often"; prefs.confidenceThreshold <= 0.4f -> "Relaxed · asks less often"; else -> "Balanced" } + ". Unsure items wait in the review queue.") }, modifier = Modifier.clickable { dialog = "confidence" }) }
@@ -129,10 +176,30 @@ fun SettingsScreen(nav: NavHostController) {
         item { ListItem(headlineContent = { Text("Fill notes from my screenshots") }, supportingContent = { Text("Makes short notes for screenshots that have a clear subject and no note yet.") }, modifier = Modifier.clickable { app.scope.launch { val n = repo.fillNotes(); toast(app, if (n == 0) "No new notes to make" else "$n note(s) added") } }) }
         item { ListItem(headlineContent = { Text("Tidy up old automatic notes") }, supportingContent = { Text("Moves untouched automatic notes about chats or payments to the trash (restorable for 30 days).") }, modifier = Modifier.clickable { app.scope.launch { val n = repo.tidyAutoNotes(); toast(app, if (n == 0) "Nothing to tidy" else "$n note(s) moved to trash") } }) }
         item { ListItem(headlineContent = { Text("Forget my corrections") }, supportingContent = { Text("Future processing will no longer follow the categories and types you chose.") }, modifier = Modifier.clickable { dialog = "forget" }) }
-        item { SectionTitle("Updates") }
+        }
+        item { androidx.compose.material3.HorizontalDivider() }
+        item {
+            ListItem(
+                headlineContent = { Text("Updates", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
+                supportingContent = { Text("New versions") },
+                trailingContent = { Text(if (open == "Updates") "▴" else "▾") },
+                modifier = Modifier.clickable { open = if (open == "Updates") "" else "Updates" },
+            )
+        }
+        if (open == "Updates") {
         item { ListItem(headlineContent = { Text("App updates") }, supportingContent = { Text("Installed ${app.packageManager.getPackageInfo(app.packageName, 0).versionName}. Check GitHub Releases.") }, modifier = Modifier.clickable { nav.navigate("updates") }) }
-        item { SectionTitle("Privacy and data") }
-        item { Text("Screenshots, text and notes stay on this device unless you turn on AI reading, which sends recognised text (never images) to the service you choose. SnapMind has no accounts and no analytics. Otherwise the internet permission is used only to check GitHub for app updates. Opening or sharing something hands it to the app you choose.", Modifier.padding(horizontal = 16.dp)) }
+        }
+        item { androidx.compose.material3.HorizontalDivider() }
+        item {
+            ListItem(
+                headlineContent = { Text("Privacy and data", style = androidx.compose.material3.MaterialTheme.typography.titleMedium) },
+                supportingContent = { Text("Backup, restore, permissions") },
+                trailingContent = { Text(if (open == "Privacy and data") "▴" else "▾") },
+                modifier = Modifier.clickable { open = if (open == "Privacy and data") "" else "Privacy and data" },
+            )
+        }
+        if (open == "Privacy and data") {
+        item { Text("Screenshots, text and notes stay on this device unless you turn on AI reading, which sends recognised text (never images) to the service you choose. If you turn on online sorting, only possible names and single words go to Wikipedia, AniList and a dictionary. SnapMind has no accounts and no analytics. Opening or sharing something hands it to the app you choose.", Modifier.padding(horizontal = 16.dp)) }
         item { ListItem(headlineContent = { Text("App permissions") }, supportingContent = { Text("Photos, notifications and overlay are managed in Android settings.") }, modifier = Modifier.clickable { startSafely(context, Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }) }
         item { ListItem(headlineContent = { Text("Export my data") }, supportingContent = { Text("Notes, watchlists, collections, tags, links, reminders. Images are not included.") }, modifier = Modifier.clickable { export.launch("snapmind-backup.json") }) }
         item { ListItem(headlineContent = { Text("Restore from backup") }, supportingContent = { Text("Merges with what is here.") }, modifier = Modifier.clickable { pick.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }) }
@@ -141,6 +208,8 @@ fun SettingsScreen(nav: NavHostController) {
         item { ListItem(headlineContent = { Text("Read all text again") }, modifier = Modifier.clickable { app.scope.launch { repo.shots.requeue(OcrState.DONE); repo.shots.requeue(OcrState.FAILED); Work.readText(app) } }) }
         item { ListItem(headlineContent = { Text("Show removed screenshots again") }, modifier = Modifier.clickable { app.scope.launch { repo.shots.unhideAll(); Work.scanNow(app) } }) }
         item { ListItem(headlineContent = { Text("About") }, supportingContent = { Text("SnapMind ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · Apache-2.0 · Text recognition by Google ML Kit, on device") }) }
+        }
+        item { androidx.compose.material3.HorizontalDivider() }
     }
     when (dialog) {
         "accent" -> Choose("Accent colour", Accents.mapIndexed { i, name -> name to { app.settings.update { it.copy(accent = i, dynamicColor = i == 0) } } }, { dialog = "" })

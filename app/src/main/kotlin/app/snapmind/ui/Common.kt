@@ -80,9 +80,11 @@ fun Page(
     back: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
+    bottom: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
+        bottomBar = bottom,
         topBar = {
             TopAppBar(
                 title = { Text(title, maxLines = 1) },

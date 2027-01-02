@@ -23,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.snapmind.editor.EditOp
@@ -160,17 +162,18 @@ class LaunchTest {
 
     @Test fun opensAndNavigates() {
         ui.onNodeWithText("SnapMind").assertExists()
-        ui.onNodeWithText("Discover").performClick()
-        waitForText("Anime")
-        ui.onNodeWithText("Vocabulary").performClick()
-        waitForText("Flashcards")
-        ui.onNodeWithText("Notes").performClick()
-        waitForText("Smart Notes")
-        ui.onNodeWithText("Search").performClick()
-        ui.waitForIdle()
+        ui.onNodeWithText("Library").performClick()
+        waitForText("All notes")
+        ui.onNodeWithText("Anime").performClick()
+        waitForText("Add title")
+        ui.onNodeWithText("Words").performScrollTo().performClick()
+        waitForText("Add word")
         ui.onNodeWithText("More").performClick()
-        waitForText("Settings")
         waitForText("Collections")
+        ui.onNodeWithText("Watch lists").performClick()
+        waitForText("Vocabulary")
+        ui.onNodeWithContentDescription("Back").performClick()
+        waitForText("Settings")
         ui.onNodeWithText("Gallery").performClick()
         waitForText("Favorites")
     }

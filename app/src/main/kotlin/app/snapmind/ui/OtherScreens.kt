@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
@@ -104,9 +105,28 @@ fun CollectionScreen(nav: NavHostController, id: Long) {
 
 @Composable
 fun SearchScreen(nav: NavHostController) {
+    var text by rememberSaveable { mutableStateOf(PendingSearch.text.also { PendingSearch.text = null } ?: "") }
+    Page("Search", back = { nav.popBackStack() }) { modifier ->
+        Column(modifier) {
+            SearchField(text) { text = it }
+            SearchBody(nav, text)
+        }
+    }
+}
+
+@Composable
+fun SearchField(text: String, onChange: (String) -> Unit) {
+    OutlinedTextField(text, onChange, placeholder = { Text("Search screenshots, titles, notes") }, singleLine = true,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+        trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Clear search") } },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+}
+
+/** Results for [text]; nothing is listed until something is typed. */
+@Composable
+fun SearchBody(nav: NavHostController, text: String) {
     val app = appContext()
     val repo = app.repository
-    var text by rememberSaveable { mutableStateOf(PendingSearch.text.also { PendingSearch.text = null } ?: "") }
     var results by remember { mutableStateOf<SearchResults?>(null) }
     var link by remember { mutableStateOf<Link?>(null) }
     val library by live(emptyList<Screenshot>()) { repo.shots.visible() }
@@ -117,9 +137,7 @@ fun SearchScreen(nav: NavHostController) {
         val today = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
         results = repo.search(SearchQueryParser.parse(text, now, today))
     }
-    Page("Search") { modifier ->
-        Column(modifier) {
-            OutlinedTextField(text, { text = it }, label = { Text("Text, title, link, tag, date…") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+    Column(Modifier.fillMaxSize()) {
             val r = results
             if (r == null) Empty("Try “anime I haven't watched”, “payment screenshots”, “websites last week” or “programming about java”.")
             else {
@@ -137,7 +155,6 @@ fun SearchScreen(nav: NavHostController) {
                     items(r.collections, key = { "c${it.id}" }) { c -> ListItem(headlineContent = { Text("${c.emoji} ${c.name}") }, supportingContent = { Text("Collection") }, modifier = Modifier.clickable { nav.navigate("collection/${c.id}") }) }
                 }
             }
-        }
     }
     link?.let { LinkDialog(it) { link = null } }
 }

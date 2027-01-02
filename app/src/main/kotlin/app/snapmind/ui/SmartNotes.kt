@@ -99,6 +99,8 @@ fun NotesScreen(nav: NavHostController) {
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var topic by rememberSaveable { mutableStateOf(NotesTopic.NOTES) }
+    var search by rememberSaveable { mutableStateOf("") }
+    val toConfirm = live(emptyList<app.snapmind.data.Suggestion>()) { repo.discoveries() }.value.count { it.type == "TITLE" }
     var sortMenu by remember { mutableStateOf(false) }
     var quickAdd by remember { mutableStateOf(false) }
     var labelDialog by remember { mutableStateOf(false) }
@@ -157,7 +159,7 @@ fun NotesScreen(nav: NavHostController) {
                     }
                 },
             ) else TopAppBar(
-                title = { Text("Smart Notes") },
+                title = { Text("Library") },
                 actions = {
                     if (topic == NotesTopic.NOTES) IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort notes") }
                     DropdownMenu(sortMenu, { sortMenu = false }) {
@@ -169,15 +171,25 @@ fun NotesScreen(nav: NavHostController) {
             )
         },
         floatingActionButton = {
-            if (topic == NotesTopic.WORDS) ExtendedFloatingActionButton(onClick = { nav.navigate("vocabedit/0") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add word") })
+            if (search.isNotBlank()) Unit
+            else if (topic.kinds.isNotEmpty()) ExtendedFloatingActionButton(onClick = { nav.navigate("titleedit/${topic.kinds.first().name}") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add title") })
+            else if (topic == NotesTopic.WORDS) ExtendedFloatingActionButton(onClick = { nav.navigate("vocabedit/0") }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add word") })
             else if (!selecting && shelf != Shelf.TRASH && topic == NotesTopic.NOTES) ExtendedFloatingActionButton(onClick = { quickAdd = true }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New") })
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
+        if (!selecting) {
+            SearchField(search) { search = it }
+            LookupCard()
+            if (toConfirm > 0) androidx.compose.material3.TextButton(onClick = { nav.navigate("watchlist") }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("$toConfirm to confirm") }
+        }
+        if (search.isNotBlank() && !selecting) SearchBody(nav, search)
+        else {
         if (!selecting) androidx.compose.material3.ScrollableTabRow(topic.ordinal, edgePadding = 8.dp) {
             NotesTopic.entries.forEach { t -> androidx.compose.material3.Tab(topic == t, { topic = t }, text = { Text(t.label) }) }
         }
         if (topic == NotesTopic.WORDS) VocabularyTab(nav)
+        else if (topic == NotesTopic.OTHERS) OtherList(nav)
         else if (topic != NotesTopic.NOTES) TopicList(nav, topic)
         else LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Adaptive(160.dp),
@@ -228,6 +240,7 @@ fun NotesScreen(nav: NavHostController) {
                     )
                 }
             }
+        }
         }
         }
     }

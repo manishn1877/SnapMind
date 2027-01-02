@@ -23,10 +23,10 @@ adb exec-out screencap -p > smoke.png
 # Text reading must actually finish on the minified build, not only queue.
 for i in $(seq 1 18); do
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
-  if ! adb shell cat /sdcard/ui.xml | grep -q -E "Reading text|could not be read"; then break; fi
+  if ! adb shell cat /sdcard/ui.xml | grep -q -E "Reading [0-9]+ screenshot|could not be read"; then break; fi
   if [ "$i" = 18 ]; then
     echo "Text reading did not finish"; adb shell cat /sdcard/ui.xml; echo
-    adb logcat -d | grep -i -E "snapmind|mlkit|WM-|AndroidRuntime" | tail -80; exit 1
+    adb logcat -d | grep -v AccessibilityNodeInfoDumper | grep -E " [EWF] |SnapMind|WM-|[Mm]l[Kk]it" | tail -80; exit 1
   fi
   sleep 5
 done

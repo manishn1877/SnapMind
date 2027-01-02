@@ -17,6 +17,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import app.snapmind.core.Noise
+import app.snapmind.core.Summary
+import app.snapmind.data.OcrResult
+import app.snapmind.lookup.LookupWorker
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +42,7 @@ enum class NotesTopic(val label: String, val kinds: Set<MediaKind>) {
     MOVIES("Movies", setOf(MediaKind.MOVIE, MediaKind.DOCUMENTARY)),
     SHOWS("Shows", setOf(MediaKind.TV, MediaKind.WEB_SERIES)),
     WORDS("Words", emptySet()),
+    OTHERS("Others", emptySet()),
 }
 
 /** Everything SnapMind found about one topic, newest first, each with its short note and screenshot. */
@@ -66,6 +74,54 @@ fun TopicList(nav: NavHostController, topic: NotesTopic) {
                         if (status != WatchStatus.PLANNED) Text(status.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Screenshots with text that is none of anime, movies, shows or words, each with the gist of it. */
+@Composable
+fun OtherList(nav: NavHostController) {
+    val repo = appContext().repository
+    val shots by live<List<Screenshot>?>(null) { repo.shots.visible() }
+    val texts by live(emptyList<OcrResult>()) { repo.shots.observeAllOcr() }
+    val titled by live(emptyList<TitleScreenshot>()) { repo.watch.observeAttachments() }
+    val loaded = shots
+    if (loaded == null) { SkeletonList(); return }
+    val byShot = texts.associateBy { it.screenshotId }
+    val filed = titled.mapTo(HashSet()) { it.screenshotId }
+    val rows = remember(loaded, texts, titled) {
+        loaded.filter { it.id !in filed }.mapNotNull { shot ->
+            val gist = Summary.brief(Noise.content(byShot[shot.id]?.text?.lines().orEmpty()).take(8))
+            if (gist.isBlank()) null else shot to gist
+        }
+    }
+    if (rows.isEmpty()) { Empty("Nothing else yet. Screenshots with text that is not a title or a word appear here."); return }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(rows, key = { it.first.id }) { (shot, gist) ->
+            Card(Modifier.fillMaxWidth().clickable { nav.openShot(shot.id, rows.map { it.first.id }) }, shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Thumbnail(shot, Modifier.size(width = 56.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)), 200)
+                    Text(gist, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** One-time question before anything is looked up online. */
+@Composable
+fun LookupCard() {
+    val app = appContext()
+    val prefs by live(app.settings.current) { app.settings.prefs }
+    if (prefs.lookup.isNotEmpty()) return
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Sort anime, movies and words for you?", style = MaterialTheme.typography.titleMedium)
+            Text("Free, no account. Only possible names and single words from your screenshots are sent to Wikipedia, AniList and a dictionary, never images or full text. Chats, payments and documents are skipped when recognised.", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { app.settings.update { it.copy(lookup = "on") }; LookupWorker.enqueue(app) }) { Text("Turn on") }
+                TextButton(onClick = { app.settings.update { it.copy(lookup = "off") } }) { Text("Not now") }
             }
         }
     }

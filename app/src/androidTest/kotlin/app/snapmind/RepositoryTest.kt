@@ -261,6 +261,30 @@ class RepositoryTest {
         assertTrue(repo.watch.all().single().removed)
     }
 
+    @Test fun lookupFilesAnimeAndWordsAndSendsOnlyNames() = runBlocking {
+        app.snapmind.lookup.LookupRunner.forget(context)
+        read(shot(1), "Top anime to watch\nPaper Lanterns\nReply\n24 likes")
+        read(shot(2), "Word of the day\nSerendipity")
+        val sent = mutableListOf<String>()
+        val transport = app.snapmind.lookup.LookupTransport { url, body ->
+            sent += url + (body ?: "")
+            when {
+                "wikipedia" in url && "Paper" in url -> """{"query":{"pages":{"1":{"index":1,"title":"Paper Lanterns","description":"2019 Japanese anime television series"}}}}"""
+                "wikipedia" in url -> """{"batchcomplete":""}"""
+                "anilist" in url -> """{"data":{"Page":{"media":[]}}}"""
+                "erendipity" in url -> """[{"meanings":[{"definitions":[{"definition":"A happy accident."}]}]}]"""
+                else -> null
+            }
+        }
+        app.snapmind.lookup.LookupRunner.run(context, repo, transport, { true }, false, 10)
+        val t = repo.watch.all().single()
+        assertEquals("ANIME", t.kind)
+        assertTrue(t.notes.startsWith("Paper Lanterns is an anime."))
+        assertEquals("A happy accident.", repo.vocab.byKey("serendipity")!!.meaning)
+        assertTrue(sent.none { "likes" in it })
+        app.snapmind.lookup.LookupRunner.forget(context)
+    }
+
     @Test fun olderScreenshotsAreSortedOnce() = runBlocking {
         read(shot(1), thread, NoteMode.MANUAL)
         assertTrue(repo.watch.all().isEmpty())

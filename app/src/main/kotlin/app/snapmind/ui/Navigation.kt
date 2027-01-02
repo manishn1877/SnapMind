@@ -3,11 +3,9 @@ package app.snapmind.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -39,9 +37,7 @@ fun NavHostController.openShot(id: Long, among: List<Long>) {
 
 private val tabs = listOf(
     Triple("gallery", "Gallery", Icons.Filled.PhotoLibrary),
-    Triple("watchlist", "Discover", Icons.Filled.Checklist),
-    Triple("notes", "Notes", Icons.Filled.Description),
-    Triple("search", "Search", Icons.Filled.Search),
+    Triple("notes", "Library", Icons.Filled.Description),
     Triple("more", "More", Icons.Filled.MoreHoriz),
 )
 
@@ -69,7 +65,7 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
                         selected = route == name,
                         onClick = { nav.navigate(name) { popUpTo("gallery") { saveState = true }; launchSingleTop = true; restoreState = true } },
                         icon = {
-                            if (name == "watchlist" && inboxCount > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(inboxCount.toString()) } }) { Icon(icon, contentDescription = null) }
+                            if (name == "notes" && inboxCount > 0) androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(inboxCount.toString()) } }) { Icon(icon, contentDescription = null) }
                             else Icon(icon, contentDescription = null)
                         },
                         label = { Text(label, maxLines = 1) },

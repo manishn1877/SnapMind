@@ -13,12 +13,14 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.snapmind.data.NoteMode
 import app.snapmind.data.Screenshot
 import app.snapmind.ui.AiScreen
 import app.snapmind.ui.NotesScreen
+import app.snapmind.ui.SettingsScreen
 import app.snapmind.data.Suggestion
 import app.snapmind.editor.Tool
 import app.snapmind.ui.DiscoveryInbox
@@ -88,7 +90,9 @@ class ScreensTest {
         ui.waitUntil(8_000) { ui.onAllNodesWithText("Lantern Harbour (2011)").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("asked about in the comments", substring = true).assertExists()
         capture("notes-movies")
-        ui.onNodeWithText("All notes").performClick()
+        ui.onNodeWithText("Others").performScrollTo().performClick()
+        capture("library-others")
+        ui.onNodeWithText("All notes").performScrollTo().performClick()
         capture("notes-all")
     }
 
@@ -98,6 +102,14 @@ class ScreensTest {
         ui.onNodeWithText("Off. Nothing is sent anywhere.").assertExists()
         capture("ai-reading")
         assertTrue(!app.ai.current.enabled)
+    }
+
+    @Test fun settingsAreGrouped() {
+        ui.setContent { SettingsScreen(rememberNavController()) }
+        ui.onNodeWithText("Privacy and data").assertExists()
+        capture("settings")
+        ui.onNodeWithText("Reading and sorting").performClick()
+        ui.onNodeWithText("Sort titles and words online (free)").assertExists()
     }
 
     @Test fun discoveryCardFilesTheTitleUnderTheChosenCategory() {

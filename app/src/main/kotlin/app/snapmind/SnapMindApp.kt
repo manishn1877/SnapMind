@@ -8,6 +8,7 @@ import android.util.Log
 import android.widget.Toast
 import app.snapmind.ai.AiStore
 import app.snapmind.ai.AiWorker
+import app.snapmind.lookup.LookupWorker
 import app.snapmind.data.AppDatabase
 import app.snapmind.data.NoteMode
 import app.snapmind.data.Repository
@@ -45,6 +46,10 @@ class SnapMindApp : Application() {
             if (!settings.current.tidiedV3) { repository.tidyAutoNotes(); settings.update { it.copy(tidiedV3 = true) } }
             // Sort screenshots read by earlier versions into anime, movies, shows and words, once.
             if (!settings.current.sortedV036 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillTopics(settings.current.askBeforeAdding, settings.current.detectVocabulary); settings.update { it.copy(sortedV036 = true) } }
+            if (!settings.current.cleanedV037) { repository.recleanText(); settings.update { it.copy(cleanedV037 = true) } }
+            // Start afresh in case an earlier run is stuck waiting to retry.
+            if (repository.shots.pending(1).isNotEmpty()) Work.readText(this@SnapMindApp, restart = true)
+            LookupWorker.enqueue(this@SnapMindApp)
             AiWorker.enqueue(this@SnapMindApp)
         }
     }

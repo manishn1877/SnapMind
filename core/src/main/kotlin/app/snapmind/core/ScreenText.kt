@@ -20,10 +20,17 @@ object ScreenTextCleaner {
     private val systemButtons = Regex("""^(?:Back|Home|Recents|Overview|Menu)$""", RegexOption.IGNORE_CASE)
     private val iconNoise = Regex("""^[\W_\d]{1,3}$""")
 
+    // Everything a status bar can hold, even when the recogniser merges it into one line.
+    private val statusBits = Regex("""\d{1,2}[:.]\d{2}(?:\s?[ap]\.?m\.?)?|\d+(?:\.\d+)?\s?(?:[kmg]i?b/?s|[kmg]bps)|\d{1,3}\s?%|[345]g\+?|\blte\+?|volte|vowifi|wi-?fi|\bvpn\b|\bnfc\b|\bsos\b""", RegexOption.IGNORE_CASE)
+    private val dataSpeed = Regex("""^\W*\d+(?:\.\d+)?\s?(?:[kmg]i?b/s|[kmg]bps)\W*$""", RegexOption.IGNORE_CASE)
+
     fun isStatusBarText(l: OcrLine): Boolean {
         val t = l.text.trim()
         if (t.isEmpty()) return true
+        if (dataSpeed.matches(t)) return true
         if (l.centreY > EDGE_TOP) return false
+        // Nothing but status items and a stray letter or two from the icons.
+        if (statusBits.containsMatchIn(t) && statusBits.replace(t, "").count(Char::isLetter) <= 2) return true
         // A line spanning much of the width at the top is a heading or a title, not the status bar.
         if (l.right - l.left > 0.55f && t.length > 12) return false
         return clock.matches(t) || battery.matches(t) || network.matches(t) || iconNoise.matches(t) ||

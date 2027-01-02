@@ -52,6 +52,7 @@ interface ShotDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun putOcr(r: OcrResult)
     @Query("SELECT * FROM ocr_result WHERE screenshotId = :id") suspend fun ocr(id: Long): OcrResult?
     @Query("SELECT * FROM ocr_result WHERE screenshotId = :id") fun observeOcr(id: Long): Flow<OcrResult?>
+    @Query("SELECT * FROM ocr_result") fun observeAllOcr(): Flow<List<OcrResult>>
     @Query("DELETE FROM ocr_result") suspend fun clearOcr()
     @Query("DELETE FROM search_doc WHERE rowid = :id") suspend fun deleteDoc(id: Long)
     @Query("DELETE FROM search_doc") suspend fun clearDocs()

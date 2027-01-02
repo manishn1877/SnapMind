@@ -160,14 +160,14 @@ fun GalleryScreen(nav: NavHostController) {
                             }
                         }
                     }
-                    if (pending > 0 || failed > 0) ListItem(
-                        headlineContent = { Text(if (pending > 0) "Reading text: $pending waiting" else "$failed screenshot(s) could not be read") },
-                        trailingContent = {
-                            if (pending > 0) Row {
-                                TextButton(onClick = { Work.readText(context) }) { Text("Run") }
-                                TextButton(onClick = { Work.cancelReading(context) }) { Text("Stop") }
-                            } else TextButton(onClick = { app.scope.launch { repo.shots.requeue(OcrState.FAILED); Work.readText(app) } }) { Text("Retry") }
-                        },
+                    LookupCard()
+                    // Reading is automatic; only a failure needs a tap.
+                    if (pending > 0) {
+                        Text("Reading $pending screenshot(s)…", Modifier.padding(horizontal = 16.dp), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                        androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+                    } else if (failed > 0) ListItem(
+                        headlineContent = { Text("$failed screenshot(s) could not be read") },
+                        trailingContent = { TextButton(onClick = { app.scope.launch { repo.shots.requeue(OcrState.FAILED); Work.readText(app, restart = true) } }) { Text("Retry") } },
                     )
                     androidx.compose.animation.AnimatedVisibility(searching) {
                         OutlinedTextField(query, { query = it }, label = { Text("Search text inside screenshots") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))

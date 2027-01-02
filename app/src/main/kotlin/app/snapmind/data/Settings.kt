@@ -39,6 +39,9 @@ data class Prefs(
     val tidiedV3: Boolean = false,
     val filledV031: Boolean = false,
     val sortedV036: Boolean = false,
+    val cleanedV037: Boolean = false,
+    /** Online name lookup: "" not asked yet, "on" or "off". */
+    val lookup: String = "",
     val askBeforeAdding: Boolean = false,
     /** Name of an [app.snapmind.processing.OcrScript]. */
     val ocrScript: String = "LATIN",
@@ -73,6 +76,8 @@ class Settings(context: Context) {
         tidiedV3 = store.getBoolean("tidiedV3", false),
         filledV031 = store.getBoolean("filledV031", false),
         sortedV036 = store.getBoolean("sortedV036", false),
+        cleanedV037 = store.getBoolean("cleanedV037", false),
+        lookup = store.getString("lookup", "").orEmpty(),
         askBeforeAdding = store.getBoolean("askBeforeAdding", false),
         ocrScript = store.getString("ocrScript", "LATIN") ?: "LATIN",
     )
@@ -94,6 +99,8 @@ class Settings(context: Context) {
             .putString("availableVersion", p.availableVersion).putLong("lastUpdateCheck", p.lastUpdateCheck).putString("notifiedVersion", p.notifiedVersion).putString("notesSort", p.notesSort).putBoolean("tuckWatchShots", p.tuckWatchShots).putBoolean("tidiedV3", p.tidiedV3).putBoolean("filledV031", p.filledV031).putBoolean("askBeforeAdding", p.askBeforeAdding)
             .putString("ocrScript", p.ocrScript)
             .putBoolean("sortedV036", p.sortedV036)
+            .putBoolean("cleanedV037", p.cleanedV037)
+            .putString("lookup", p.lookup)
             .apply()
         state.value = p
     }

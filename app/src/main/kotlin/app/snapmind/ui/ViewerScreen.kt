@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -127,6 +128,8 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
     val shot = list[pager.currentPage.coerceIn(0, list.lastIndex)]
     var details by remember { mutableStateOf(false) }
     var selecting by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val delete = rememberDeleter {}
     LaunchedEffect(shot.id) { repo.shots.viewed(shot.id, System.currentTimeMillis()) }
 
     Page(
@@ -136,11 +139,20 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
             IconButton(onClick = { app.scope.launch { repo.shots.setFavorite(listOf(shot.id), !shot.favorite) } }) {
                 Icon(if (shot.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "Favorite")
             }
-            IconButton(onClick = { selecting = true }) { Icon(Icons.Filled.TextFields, "Select text") }
-            IconButton(onClick = { nav.navigate("editor/${shot.id}") }) { Icon(Icons.Filled.Edit, "Edit") }
-            IconButton(onClick = { nav.navigate("reader/${shot.id}") }) { Icon(Icons.Filled.MenuBook, "Read text") }
-            IconButton(onClick = { app.scope.launch { shareShots(context, listOf(shot)) } }) { Icon(Icons.Filled.Share, "Share") }
-            IconButton(onClick = { details = true }) { Icon(Icons.Filled.Info, "Details") }
+        },
+        bottom = {
+            androidx.compose.material3.NavigationBar {
+                listOf(
+                    Triple("Share", Icons.Filled.Share, { app.scope.launch { shareShots(context, listOf(shot)) }; Unit }),
+                    Triple("Edit", Icons.Filled.Edit, { nav.navigate("editor/${shot.id}") }),
+                    Triple("Text", Icons.Filled.TextFields, { selecting = true }),
+                    Triple("Read", Icons.Filled.MenuBook, { nav.navigate("reader/${shot.id}") }),
+                    Triple("Info", Icons.Filled.Info, { details = true }),
+                    Triple("Delete", Icons.Filled.Delete, { deleting = true }),
+                ).forEach { (label, icon, action) ->
+                    androidx.compose.material3.NavigationBarItem(false, action, icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
+                }
+            }
         },
     ) { modifier ->
         HorizontalPager(pager, modifier.background(Color.Black), key = { list.getOrNull(it)?.id ?: -1L }) { page ->
@@ -148,6 +160,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
         }
     }
     if (selecting) androidx.compose.ui.window.Dialog(onDismissRequest = { selecting = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { TextSelectLayer(nav, shot) { selecting = false } }
+    if (deleting) Confirm("Delete this image?", "It is removed from your phone, including the gallery app. This cannot be undone.", "Delete", { deleting = false }) { delete(listOf(shot)) }
     if (details) ModalBottomSheet(onDismissRequest = { details = false }) { Details(nav, shot) { details = false } }
 }
 

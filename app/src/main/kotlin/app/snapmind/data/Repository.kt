@@ -87,6 +87,23 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         if (lines.isEmpty()) raw else ScreenTextCleaner.cleanText(lines)
     } catch (e: org.json.JSONException) { raw }
 
+    /** Applies the current cleaner to text read by earlier versions, and rewrites automatic notes nobody has edited. */
+    suspend fun recleanText(): Unit = db.withTransaction {
+        val rewritable = setOf(NoteKind.GENERAL.name, NoteKind.EDUCATION.name, NoteKind.LINK.name)
+        val attached = notes.attachments()
+        for (shot in shots.all()) {
+            val read = shots.ocr(shot.id) ?: continue
+            val cleaned = cleanedText(read.text, read.boxes)
+            if (cleaned != read.text) { shots.putOcr(read.copy(text = cleaned)); reindex(shot.id) }
+            val draft = ScreenshotAnalyzer.analyze(textOf(shot.id).orEmpty(), shot.displayName).note ?: continue
+            for (a in attached.filter { it.screenshotId == shot.id }) {
+                val note = notes.get(a.noteId) ?: continue
+                if (note.source != DataSource.OCR.name || note.userText != null || note.trashedAt != null || note.kind !in rewritable) continue
+                if (attached.count { it.noteId == note.id } == 1) notes.update(note.copy(generated = draft.body, updatedAt = clock()))
+            }
+        }
+    }
+
     /** The user's corrected text if there is one, otherwise what was recognised. */
     suspend fun textOf(shotId: Long): String? = shots.correction(shotId)?.text ?: shots.ocr(shotId)?.text
 
