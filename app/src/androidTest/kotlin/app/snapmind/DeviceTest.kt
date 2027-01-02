@@ -151,7 +151,7 @@ class LaunchTest {
     } catch (e: Throwable) { "shell failed: $e" }
 
     private fun waitForText(text: String) {
-        try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() } }
+        try { ui.waitUntil(8_000) { ui.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() } }
         catch (e: Throwable) {
             val info = "Texts: " + ui.onRoot(useUnmergedTree = true).printToString(40).lines().filter { it.contains("Text =") || it.contains("Selected =") || it.contains("Role =") }.joinToString(",") { it.trim() }.take(2500) +
                 " FOCUS: " + shell("dumpsys activity activities").lines().filter { it.contains("ResumedActivity") || it.contains("mFocusedApp") }.joinToString(";") +
