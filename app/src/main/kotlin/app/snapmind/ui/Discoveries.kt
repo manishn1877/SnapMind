@@ -86,7 +86,7 @@ fun DiscoveryInbox(nav: androidx.navigation.NavHostController, items: List<Sugge
                     Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(16.dp)).background(bg)
                         .onGloballyPositioned { zones[c] = it.boundsInRoot() },
                     contentAlignment = Alignment.Center,
-                ) { Text(c.label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1) }
+                ) { Text(if (c == DiscoveryChoice.WORD) "Word" else c.label, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1) }
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
