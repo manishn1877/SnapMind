@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -150,7 +151,7 @@ fun ViewerScreen(nav: NavHostController, startId: Long) {
                     Triple("Info", Icons.Filled.Info, { details = true }),
                     Triple("Delete", Icons.Filled.Delete, { deleting = true }),
                 ).forEach { (label, icon, action) ->
-                    androidx.compose.material3.NavigationBarItem(false, action, icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
+                    NavigationBarItem(false, action, icon = { Icon(icon, null) }, label = { Text(label, maxLines = 1) })
                 }
             }
         },
