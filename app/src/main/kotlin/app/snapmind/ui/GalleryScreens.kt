@@ -127,7 +127,11 @@ fun GalleryScreen(nav: NavHostController) {
     ) { modifier ->
         ShotGrid(
             shown, { nav.openShot(it, shown.map { s -> s.id }) }, modifier,
-            emptyMessage = if (all.isEmpty()) "Take a screenshot or tap Add to begin." else "Nothing matches these filters",
+            emptyMessage = when {
+                all.isEmpty() -> "Take a screenshot or tap Add to begin."
+                filter == "ALL" && tuck && watchCount == all.size -> "Your anime and movie screenshots are under Watch."
+                else -> "Nothing matches these filters"
+            },
             grouped = dated,
             header = {
                 Column {

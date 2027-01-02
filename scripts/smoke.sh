@@ -14,11 +14,12 @@ adb shell screencap -p /sdcard/Pictures/Screenshot_smoke.png
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/Screenshot_smoke.png >/dev/null
 sleep 20
 adb shell pidof app.snapmind
-# The new file must be found, indexed and shown on the Gallery start screen (it is grouped under "Today").
+# The new file must be found, indexed and shown on the Gallery start screen. If the words read from it
+# mention anime or films it is tucked under the "Watch" chip instead.
 adb shell am start -W -n app.snapmind/.ui.MainActivity
 sleep 10
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null
-adb shell cat /sdcard/ui.xml | grep -q "Screenshot_smoke.png" || { echo "Screenshot did not appear in the gallery"; adb shell cat /sdcard/ui.xml; adb logcat -d | grep -i -E "snapmind|mlkit" | tail -60; exit 1; }
+adb shell cat /sdcard/ui.xml | grep -q -E "Screenshot_smoke.png|Watch \(1\)" || { echo "Screenshot did not appear in the gallery"; adb shell cat /sdcard/ui.xml; adb logcat -d | grep -i -E "snapmind|mlkit" | tail -60; exit 1; }
 adb exec-out screencap -p > smoke.png
 # Text reading must actually finish on the minified build, not only queue.
 for i in $(seq 1 18); do
@@ -30,6 +31,11 @@ for i in $(seq 1 18); do
   fi
   sleep 5
 done
+# A background job that throws does not crash the app, so look for it in the log.
+if adb logcat -d | grep -E "WM-WorkerWrapper: Work .*app\.snapmind.* failed because"; then
+  adb logcat -d | grep -A30 "failed because" | head -60
+  exit 1
+fi
 if adb logcat -d | grep -E "FATAL EXCEPTION" -A 20 | grep -q "app.snapmind"; then
   adb logcat -d | grep -E "FATAL EXCEPTION" -A 40
   exit 1
