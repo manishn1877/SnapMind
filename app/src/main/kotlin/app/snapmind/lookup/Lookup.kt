@@ -131,6 +131,13 @@ object LookupRunner {
         else -> AiTopic.TV
     }
 
+    /** A screenshot that was read again is looked up again; its words may have changed. */
+    fun again(context: Context, shotId: Long) {
+        val store = context.getSharedPreferences(DONE, Context.MODE_PRIVATE)
+        val done = store.getStringSet("done", emptySet()).orEmpty()
+        if (shotId.toString() in done) store.edit().putStringSet("done", done - shotId.toString()).apply()
+    }
+
     fun forget(context: Context) { context.getSharedPreferences(DONE, Context.MODE_PRIVATE).edit().clear().apply() }
 
     /** Looks up names from up to [limit] screenshots. Returns true when more are waiting. */
@@ -149,7 +156,7 @@ object LookupRunner {
             val text = repo.textOf(shot.id) ?: continue
             // Titles the on-phone rules picked out are checked first; lists and comment replies name them.
             val claimed = ScreenshotAnalyzer.analyze(text, shot.displayName).watch?.titles.orEmpty()
-                .filter { it.kind != MediaKind.BOOK && it.kind != MediaKind.GAME }.take(10)
+                .filter { it.kind != MediaKind.BOOK && it.kind != MediaKind.GAME }
             val claims = claimed.associateBy { TitleNormalizer.key(it.title) }
             val candidates = (claimed.map { Lookup.Candidate(it.title, true) } + Lookup.candidates(text)).distinctBy { TitleNormalizer.key(it.name) }
             val word = if (candidates.isEmpty() || !candidates.first().sure) Lookup.soleWord(text) else null
@@ -168,7 +175,7 @@ object LookupRunner {
                 searched++
                 var found = false
                 for (c in candidates) {
-                    if (searched > 1 || c != candidates.first()) delay(pauseMillis / 4)
+                    if (searched > 1 || c != candidates.first()) delay(pauseMillis / 2)
                     val match = ask { Lookup.match(c.name, services.wikipedia(c.name)) }
                         ?: ask { Lookup.match(c.name, services.anime(c.name)) }
                         ?: ask { Lookup.match(c.name, services.shows(c.name)) }

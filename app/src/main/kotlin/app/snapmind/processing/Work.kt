@@ -14,6 +14,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.snapmind.ai.AiWorker
+import app.snapmind.lookup.LookupRunner
 import app.snapmind.lookup.LookupWorker
 import app.snapmind.app
 import app.snapmind.data.OcrState
@@ -112,6 +113,7 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
                         repo.ingest(shot.id, result.text, result.boxesJson(), result.hash, app.settings.current.noteMode,
                             app.settings.current.confidenceThreshold.toDouble(), app.settings.current.detectVocabulary, app.settings.current.askBeforeAdding,
                             autoNotes = false, verifyOnline = app.settings.current.lookup == "on")
+                        LookupRunner.again(applicationContext, shot.id)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
