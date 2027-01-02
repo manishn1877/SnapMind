@@ -166,9 +166,9 @@ fun SnapMindTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = glass(colors)) {
         // Screens are see-through; this soft wash of colour is what shows behind the glass.
         val wash = listOf(
-            androidx.compose.ui.graphics.lerp(colors.background, colors.primary, if (dark) 0.28f else 0.22f),
+            androidx.compose.ui.graphics.lerp(colors.background, colors.primary, if (dark) 0.45f else 0.42f),
             colors.background,
-            androidx.compose.ui.graphics.lerp(colors.background, colors.tertiary, if (dark) 0.24f else 0.20f),
+            androidx.compose.ui.graphics.lerp(colors.background, colors.tertiary, if (dark) 0.40f else 0.38f),
         )
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(wash))) {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)

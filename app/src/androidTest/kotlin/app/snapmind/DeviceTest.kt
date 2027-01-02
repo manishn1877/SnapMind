@@ -160,14 +160,24 @@ class LaunchTest {
         }
     }
 
+    /** A picture of the real, themed app for the README. */
+    private fun picture(name: String) {
+        ui.waitForIdle()
+        val dir = java.io.File(context.getExternalFilesDir(null), "ui-shots").apply { mkdirs() }
+        val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+        java.io.File(dir, "$name.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     @Test fun opensAndNavigates() {
         ui.onNodeWithText("SnapMind").assertExists()
         ui.onNodeWithText("Library").performClick()
         waitForText("Add title")
+        picture("app-library")
         ui.onNodeWithText("Words").performScrollTo().performClick()
         waitForText("Add word")
         ui.onNodeWithText("More").performClick()
         waitForText("Collections")
+        picture("app-more")
         ui.onNodeWithText("My notes").performClick()
         waitForText("New")
         ui.onNodeWithContentDescription("Back").performClick()
