@@ -163,7 +163,7 @@ class LaunchTest {
     /** A picture of the real, themed app for the README. */
     private fun picture(name: String) {
         ui.waitForIdle()
-        val dir = java.io.File(context.getExternalFilesDir(null), "ui-shots").apply { mkdirs() }
+        val dir = java.io.File(ui.activity.getExternalFilesDir(null), "ui-shots").apply { mkdirs() }
         val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
         java.io.File(dir, "$name.png").outputStream().use { image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
