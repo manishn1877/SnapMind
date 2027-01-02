@@ -173,7 +173,7 @@ class LaunchTest {
         ui.onNodeWithText("Watch lists").performClick()
         waitForText("Vocabulary")
         ui.onNodeWithContentDescription("Back").performClick()
-        waitForText("Settings")
+        waitForText("Collections")
         ui.onNodeWithText("Gallery").performClick()
         waitForText("Favorites")
     }
