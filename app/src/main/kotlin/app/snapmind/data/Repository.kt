@@ -54,7 +54,8 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     val vocab = db.vocab()
 
     /** Stores OCR output and derived data. Safe to run again for the same screenshot. */
-    suspend fun ingest(shotId: Long, rawText: String, boxes: String, hash: Long, mode: NoteMode, threshold: Double = 0.5, vocabulary: Boolean = true, askFirst: Boolean = false): Unit = db.withTransaction {
+    suspend fun ingest(shotId: Long, rawText: String, boxes: String, hash: Long, mode: NoteMode, threshold: Double = 0.5, vocabulary: Boolean = true, askFirst: Boolean = false,
+                       autoNotes: Boolean = true, verifyOnline: Boolean = false): Unit = db.withTransaction {
         val shot = shots.get(shotId) ?: return@withTransaction
         // The phone's own interface (clock, battery, tab bars) and repeated lines are not content.
         val recognised = cleanedText(rawText, boxes)
@@ -73,7 +74,10 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
         reindex(shotId)
         // Suggestion mode is gone: SnapMind either adds the clear things itself or does nothing.
         if (mode != NoteMode.MANUAL) {
-            applyAnalysis(shotId, analysis, category, result.confidence, askFirst)
+            // With online checking on, films, anime and shows are added by the lookup once their names are confirmed.
+            val waits = verifyOnline && category !in setOf(Category.CHATS, Category.PAYMENTS, Category.DOCUMENTS)
+            val now = if (!waits) analysis else analysis.copy(watch = analysis.watch?.let { w -> w.copy(titles = w.titles.filter { it.kind == MediaKind.BOOK || it.kind == MediaKind.GAME }) })
+            applyAnalysis(shotId, now, category, result.confidence, askFirst, autoNotes)
             if (vocabulary) applyVocab(shotId, text, analysis)
         }
     }
@@ -140,7 +144,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
     }
 
     /** Adds what is clearly in the screenshot. Returns how many titles were created. Unclear things are skipped, not queued. */
-    private suspend fun applyAnalysis(shotId: Long, analysis: Analysis, category: Category, confidence: Double, askFirst: Boolean = false): Int {
+    private suspend fun applyAnalysis(shotId: Long, analysis: Analysis, category: Category, confidence: Double, askFirst: Boolean = false, autoNotes: Boolean = true): Int {
         var added = 0
         val note = analysis.watch?.note
         val corrections = misc.corrections().associate { it.key to it.category }
@@ -158,7 +162,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             }
         }
         // Notes are only for screenshots that are clearly about one thing; never for chats, payments, times or social media.
-        if (analysis.watch == null) analysis.note?.takeIf { AutoNotePolicy.allows(category, confidence) }?.let { saveDraft(shotId, it) }
+        if (autoNotes && analysis.watch == null) analysis.note?.takeIf { AutoNotePolicy.allows(category, confidence) }?.let { saveDraft(shotId, it) }
         return added
     }
 
@@ -180,8 +184,7 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
                 if (f.grounded && vocab.byKey(f.title.trim().lowercase()) == null) saveVocab(VocabCandidate(f.title, f.note, confidence = Confidence.HIGH), shotId, DataSource.AI)
                 return@withTransaction
             }
-            AiTopic.OTHER -> { if (f.grounded) saveAiNote(shotId, f); return@withTransaction }
-            AiTopic.NONE -> return@withTransaction
+            AiTopic.OTHER, AiTopic.NONE -> return@withTransaction
         }
         val t = DetectedTitle(f.title, kind, if (f.grounded) Confidence.HIGH else Confidence.LOW)
         when (val m = match(t)) {
@@ -189,20 +192,6 @@ class Repository(val db: AppDatabase, private val clock: () -> Long = System::cu
             is TitleMatch.Uncertain -> propose(shotId, t, "SIMILAR", m.id, f.note)
             TitleMatch.New -> if (askFirst || !f.grounded) propose(shotId, t, if (f.grounded) "ASK" else "UNSURE", body = f.note)
             else describe(createTitle(f.title, kind, shotId, DataSource.AI), f.note)
-        }
-    }
-
-    /** Replaces an untouched automatic note with the AI's two sentences. The user's own notes are left alone. */
-    private suspend fun saveAiNote(shotId: Long, f: AiFinding) {
-        val mine = notes.attachments().filter { it.screenshotId == shotId }.mapNotNull { notes.get(it.noteId) }
-        val replaceable = setOf(NoteKind.GENERAL.name, NoteKind.EDUCATION.name, NoteKind.LINK.name)
-        val old = mine.firstOrNull { it.userText == null && it.trashedAt == null && it.source != DataSource.USER.name && it.kind in replaceable }
-        when {
-            old != null -> notes.update(old.copy(title = f.title, generated = f.note, source = DataSource.AI.name, updatedAt = clock()))
-            mine.isEmpty() -> {
-                val id = notes.insert(Note(kind = NoteKind.GENERAL.name, title = f.title, generated = f.note, createdAt = clock(), updatedAt = clock(), source = DataSource.AI.name))
-                notes.attach(NoteScreenshot(id, shotId))
-            }
         }
     }
 

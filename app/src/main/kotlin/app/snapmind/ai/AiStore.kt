@@ -13,6 +13,13 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
+/** Services offered with one tap. Each needs the user's own key from [keyPage]. */
+enum class AiProvider(val label: String, val url: String, val model: String, val keyPage: String) {
+    GROQ("Groq (free)", AiConfig.DEFAULT_URL, AiConfig.DEFAULT_MODEL, "https://console.groq.com/keys"),
+    OPENROUTER("OpenRouter (free)", "https://openrouter.ai/api/v1/", "openrouter/free", "https://openrouter.ai/keys"),
+    GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-flash-latest", "https://aistudio.google.com/apikey"),
+}
+
 data class AiConfig(
     val enabled: Boolean = false,
     val baseUrl: String = DEFAULT_URL,
@@ -23,9 +30,9 @@ data class AiConfig(
     val host: String get() = runCatching { java.net.URL(baseUrl).host }.getOrDefault(baseUrl)
 
     companion object {
-        /** Google's OpenAI-compatible endpoint. Any service with the same request format works. */
-        const val DEFAULT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-        const val DEFAULT_MODEL = "gemini-flash-latest"
+        /** Groq has a free tier with an OpenAI-compatible endpoint. Any service with the same request format works. */
+        const val DEFAULT_URL = "https://api.groq.com/openai/v1/"
+        const val DEFAULT_MODEL = "openai/gpt-oss-20b"
     }
 }
 

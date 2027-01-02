@@ -228,7 +228,8 @@ private suspend fun readAgain(context: Context, id: Long, script: OcrScript) {
         Ocr(script).use { ocr ->
             val r = ocr.read(context, Uri.parse(shot.uri))
             val prefs = app.settings.current
-            repo.ingest(id, r.text, r.boxesJson(), r.hash, prefs.noteMode, prefs.confidenceThreshold.toDouble(), prefs.detectVocabulary, prefs.askBeforeAdding)
+            repo.ingest(id, r.text, r.boxesJson(), r.hash, prefs.noteMode, prefs.confidenceThreshold.toDouble(), prefs.detectVocabulary, prefs.askBeforeAdding,
+                autoNotes = false, verifyOnline = prefs.lookup == "on")
         }
     }
 }

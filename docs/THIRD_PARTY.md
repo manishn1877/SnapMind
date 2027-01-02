@@ -1,5 +1,7 @@
 # Third-party components
 
+Online checking uses data from [TVmaze](https://www.tvmaze.com) (CC BY-SA 4.0), AniList, Wikipedia and dictionaryapi.dev.
+
 | Component | Licence |
 |---|---|
 | Kotlin, kotlinx.coroutines | Apache-2.0 |

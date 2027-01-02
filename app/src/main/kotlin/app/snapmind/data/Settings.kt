@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class NoteMode(val label: String, val explanation: String) {
-    AUTOMATIC("Automatic", "Anime, movies, shows and words are added as screenshots arrive, and notes only for screenshots clearly about one thing. Anything unclear is left alone."),
+    AUTOMATIC("Automatic", "Anime, movies, shows and words are added as screenshots arrive. Nothing else becomes a note unless you ask."),
     /** Retired in 0.3.0; stored values are read as AUTOMATIC. */
     SUGGESTION("Suggestion", "Retired"),
     MANUAL("Manual", "Screenshots are indexed for search only. Notes are made when you ask."),

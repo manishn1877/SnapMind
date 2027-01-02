@@ -93,8 +93,6 @@ class ScreensTest {
         capture("notes-movies")
         ui.onNodeWithText("Others").performScrollTo().performClick()
         capture("library-others")
-        ui.onNodeWithText("All notes").performScrollTo().performClick()
-        capture("notes-all")
     }
 
     @Test fun aiReadingIsOffUntilTheUserAgrees() {

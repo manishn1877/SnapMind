@@ -30,7 +30,7 @@ and never merges differing sequel numbers.
 ## Free online sorting
 
 Off until the user agrees. `core/Lookup.kt` picks short name-like lines; `app/.../lookup` checks them against
-Wikipedia page descriptions and AniList, and a lone word against dictionaryapi.dev. Only an exact name counts.
+Wikipedia page descriptions, AniList and TVmaze, and a lone word against dictionaryapi.dev. Only an exact name counts.
 It is not an AI model. ML Kit's recognition models cannot be trained by the app.
 
 ## Comment answers and the optional AI reader

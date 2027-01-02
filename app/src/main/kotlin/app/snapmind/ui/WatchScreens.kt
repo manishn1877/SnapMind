@@ -58,7 +58,15 @@ fun TitleScreen(nav: NavHostController, id: Long) {
     fun save(updated: MediaTitle) {
         app.scope.launch { if (!repo.saveTitle(updated)) toast(app, "Another entry already has that name") }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    fun web(base: String) = startSafely(context, android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(base + android.net.Uri.encode(t.title))))
     ListPage(t.title, back = { nav.popBackStack() }) {
+        item {
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                TextButton(onClick = { web("https://www.google.com/search?q=") }) { Text("Search Google") }
+                TextButton(onClick = { web("https://www.imdb.com/find/?q=") }) { Text("Search IMDb") }
+            }
+        }
         item { SectionTitle("Status") }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

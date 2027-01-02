@@ -1,5 +1,6 @@
 package app.snapmind.ui
 
+import androidx.compose.ui.graphics.luminance
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.ClipData
@@ -64,6 +65,10 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
+
+/** The thin light edge that makes a translucent card read as glass. */
+@Composable
+fun glassBorder() = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = if (MaterialTheme.colorScheme.onSurface.luminance() > 0.5f) 0.16f else 0.7f))
 
 @Composable
 fun appContext(): SnapMindApp = LocalContext.current.app

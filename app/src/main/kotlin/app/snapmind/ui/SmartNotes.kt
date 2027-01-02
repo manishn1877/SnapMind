@@ -83,7 +83,7 @@ private enum class Shelf { NOTES, ARCHIVE, TRASH }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun NotesScreen(nav: NavHostController) {
+fun NotesScreen(nav: NavHostController, library: Boolean = true) {
     val app = appContext()
     val repo = app.repository
     val prefs by live(app.settings.current) { app.settings.prefs }
@@ -95,7 +95,7 @@ fun NotesScreen(nav: NavHostController) {
     var label by rememberSaveable { mutableStateOf<String?>(null) }
     var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
-    var topic by rememberSaveable { mutableStateOf(NotesTopic.NOTES) }
+    var topic by rememberSaveable { mutableStateOf(if (library) NotesTopic.ANIME else NotesTopic.NOTES) }
     var search by rememberSaveable { mutableStateOf("") }
     val toConfirm = live(emptyList<app.snapmind.data.Suggestion>()) { repo.discoveries() }.value.count { it.type == "TITLE" }
     var sortMenu by remember { mutableStateOf(false) }
@@ -153,7 +153,8 @@ fun NotesScreen(nav: NavHostController) {
                     }
                 },
             ) else TopAppBar(
-                title = { Text("Library") },
+                title = { Text(if (library) "Library" else "My notes") },
+                navigationIcon = { if (!library) IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     if (topic == NotesTopic.NOTES) IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort notes") }
                     DropdownMenu(sortMenu, { sortMenu = false }) {
@@ -172,15 +173,15 @@ fun NotesScreen(nav: NavHostController) {
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-        if (!selecting) {
+        if (!selecting && library) {
             SearchField(search) { search = it }
             LookupCard()
             if (toConfirm > 0) androidx.compose.material3.TextButton(onClick = { nav.navigate("watchlist") }, modifier = Modifier.padding(horizontal = 12.dp)) { Text("$toConfirm to confirm") }
         }
         if (search.isNotBlank() && !selecting) SearchBody(nav, search)
         else {
-        if (!selecting) androidx.compose.material3.ScrollableTabRow(topic.ordinal, edgePadding = 8.dp) {
-            NotesTopic.entries.forEach { t -> androidx.compose.material3.Tab(topic == t, { topic = t }, text = { Text(t.label) }) }
+        if (!selecting && library) androidx.compose.material3.ScrollableTabRow(topic.ordinal - 1, edgePadding = 8.dp, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
+            NotesTopic.entries.filter { it != NotesTopic.NOTES }.forEach { t -> androidx.compose.material3.Tab(topic == t, { topic = t }, text = { Text(t.label) }) }
         }
         if (topic == NotesTopic.WORDS) VocabularyTab(nav)
         else if (topic == NotesTopic.OTHERS) OtherList(nav)

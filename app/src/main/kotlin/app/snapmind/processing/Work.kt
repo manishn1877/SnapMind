@@ -110,7 +110,8 @@ class OcrWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
                     try {
                         val result = ocr.read(applicationContext, Uri.parse(shot.uri))
                         repo.ingest(shot.id, result.text, result.boxesJson(), result.hash, app.settings.current.noteMode,
-                            app.settings.current.confidenceThreshold.toDouble(), app.settings.current.detectVocabulary, app.settings.current.askBeforeAdding)
+                            app.settings.current.confidenceThreshold.toDouble(), app.settings.current.detectVocabulary, app.settings.current.askBeforeAdding,
+                            autoNotes = false, verifyOnline = app.settings.current.lookup == "on")
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {

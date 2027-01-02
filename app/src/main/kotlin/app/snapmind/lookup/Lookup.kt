@@ -1,5 +1,7 @@
 package app.snapmind.lookup
 
+import app.snapmind.core.TitleNormalizer
+import app.snapmind.core.ScreenshotAnalyzer
 import android.content.Context
 import android.util.Log
 import androidx.work.Constraints
@@ -70,17 +72,39 @@ class Services(private val transport: LookupTransport) {
     }
 
     fun anime(name: String): List<Lookup.Page> {
-        val body = JSONObject().put("query", "query(\$s:String){Page(perPage:5){media(search:\$s,type:ANIME){title{romaji english}}}}")
+        val body = JSONObject().put("query", "query(\$s:String){Page(perPage:5){media(search:\$s,type:ANIME){title{romaji english} synonyms}}}")
             .put("variables", JSONObject().put("s", name)).toString()
         val reply = transport.fetch("https://graphql.anilist.co", body) ?: return emptyList()
         return parse { root ->
             val media = root.getJSONObject("data").getJSONObject("Page").getJSONArray("media")
             (0 until media.length()).flatMap { i ->
-                val t = media.getJSONObject(i).getJSONObject("title")
-                listOf("english", "romaji").mapNotNull { k -> t.optString(k).takeIf { it.isNotBlank() && it != "null" } }
+                val m = media.getJSONObject(i)
+                val t = m.getJSONObject("title")
+                val other = m.optJSONArray("synonyms")
+                val names = listOf("english", "romaji").map { t.optString(it) } + (0 until (other?.length() ?: 0)).map { other!!.optString(it) }
+                names.filter { it.isNotBlank() && it != "null" }
+                    // "Frieren: Beyond Journey's End" is what people mean by "Frieren".
+                    .flatMap { listOf(it, it.substringBefore(':').trim()) }.filter { it.length >= 3 }.distinct()
                     .map { Lookup.Page(it, "an anime listed on AniList") }
             }
         }(reply)
+    }
+
+    /** TVmaze (CC BY-SA) knows television series. */
+    fun shows(name: String): List<Lookup.Page> {
+        val reply = transport.fetch("https://api.tvmaze.com/search/shows?q=${enc(name)}", null) ?: return emptyList()
+        return try {
+            val found = JSONArray(reply)
+            (0 until found.length()).map { i ->
+                val show = found.getJSONObject(i).getJSONObject("show")
+                val year = show.optString("premiered").take(4).takeIf { y -> y.length == 4 && y.all(Char::isDigit) }
+                val anime = show.optString("type") == "Animation" && show.optString("language") == "Japanese"
+                val what = if (anime) "a Japanese anime series" else "a television series"
+                Lookup.Page(show.getString("name"), what + (year?.let { " first shown in $it" } ?: ""))
+            }
+        } catch (e: JSONException) {
+            throw IOException("Unreadable reply from the lookup service", e)
+        }
     }
 
     fun meaning(word: String): String? {
@@ -101,6 +125,12 @@ object LookupRunner {
     private val private = setOf(Category.CHATS, Category.PAYMENTS, Category.DOCUMENTS)
     private const val DONE = "lookup"
 
+    private fun topicOf(kind: MediaKind) = when (kind) {
+        MediaKind.ANIME -> AiTopic.ANIME
+        MediaKind.MOVIE, MediaKind.DOCUMENTARY -> AiTopic.MOVIE
+        else -> AiTopic.TV
+    }
+
     fun forget(context: Context) { context.getSharedPreferences(DONE, Context.MODE_PRIVATE).edit().clear().apply() }
 
     /** Looks up names from up to [limit] screenshots. Returns true when more are waiting. */
@@ -117,7 +147,11 @@ object LookupRunner {
             val done = store.getStringSet("done", emptySet()).orEmpty()
             if (shot.hidden || shot.missing || shot.id.toString() in done || Category.from(shot.category) in private) continue
             val text = repo.textOf(shot.id) ?: continue
-            val candidates = Lookup.candidates(text)
+            // Titles the on-phone rules picked out are checked first; lists and comment replies name them.
+            val claimed = ScreenshotAnalyzer.analyze(text, shot.displayName).watch?.titles.orEmpty()
+                .filter { it.kind != MediaKind.BOOK && it.kind != MediaKind.GAME }.take(10)
+            val claims = claimed.associateBy { TitleNormalizer.key(it.title) }
+            val candidates = (claimed.map { Lookup.Candidate(it.title, true) } + Lookup.candidates(text)).distinctBy { TitleNormalizer.key(it.name) }
             val word = if (candidates.isEmpty() || !candidates.first().sure) Lookup.soleWord(text) else null
             var incomplete = false
             // One service being down must not stop the others from being asked.
@@ -135,11 +169,18 @@ object LookupRunner {
                 var found = false
                 for (c in candidates) {
                     if (searched > 1 || c != candidates.first()) delay(pauseMillis / 4)
-                    val match = ask { Lookup.match(c.name, services.wikipedia(c.name)) } ?: ask { Lookup.match(c.name, services.anime(c.name)) } ?: continue
+                    val match = ask { Lookup.match(c.name, services.wikipedia(c.name)) }
+                        ?: ask { Lookup.match(c.name, services.anime(c.name)) }
+                        ?: ask { Lookup.match(c.name, services.shows(c.name)) }
+                    if (match == null) {
+                        // Not confirmed anywhere: offered in "to confirm", never added by itself.
+                        val claim = claims[TitleNormalizer.key(c.name)]
+                        if (claim != null && !incomplete) repo.addAiFinding(shot.id, AiFinding(topicOf(claim.kind), claim.title, "", false), askFirst)
+                        continue
+                    }
                     found = true
-                    val topic = when (match.kind) { MediaKind.ANIME -> AiTopic.ANIME; MediaKind.MOVIE -> AiTopic.MOVIE; else -> AiTopic.TV }
                     // Without any mention of films or shows the match is only offered, not added.
-                    repo.addAiFinding(shot.id, AiFinding(topic, match.title, Lookup.noteFor(match), c.sure), askFirst)
+                    repo.addAiFinding(shot.id, AiFinding(topicOf(match.kind), match.title, Lookup.noteFor(match), c.sure), askFirst)
                 }
                 if (!found && word != null) {
                     val meaning = ask { services.meaning(word) }

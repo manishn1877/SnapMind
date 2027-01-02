@@ -272,6 +272,7 @@ class RepositoryTest {
                 "wikipedia" in url && "Paper" in url -> """{"query":{"pages":{"1":{"index":1,"title":"Paper Lanterns","description":"2019 Japanese anime television series"}}}}"""
                 "wikipedia" in url -> """{"batchcomplete":""}"""
                 "anilist" in url -> """{"data":{"Page":{"media":[]}}}"""
+                "tvmaze" in url -> "[]"
                 "erendipity" in url -> """[{"meanings":[{"definitions":[{"definition":"A happy accident."}]}]}]"""
                 else -> null
             }
@@ -282,6 +283,26 @@ class RepositoryTest {
         assertTrue(t.notes.startsWith("Paper Lanterns is an anime."))
         assertEquals("A happy accident.", repo.vocab.byKey("serendipity")!!.meaning)
         assertTrue(sent.none { "likes" in it })
+        app.snapmind.lookup.LookupRunner.forget(context)
+    }
+
+    @Test fun titlesWaitForConfirmationAndNoGeneralNoteIsMade() = runBlocking {
+        app.snapmind.lookup.LookupRunner.forget(context)
+        repo.ingest(shot(1), "Top anime to watch\nPaper Lanterns\nGlass Orchard", "[]", 1, NoteMode.AUTOMATIC, autoNotes = false, verifyOnline = true)
+        repo.ingest(shot(2), "The library closes early on Fridays so return the books before five in the evening", "[]", 2, NoteMode.AUTOMATIC, autoNotes = false, verifyOnline = true)
+        assertTrue(repo.watch.all().isEmpty())
+        assertTrue(repo.notes.attachments().isEmpty())
+        val transport = app.snapmind.lookup.LookupTransport { url, _ ->
+            when {
+                "tvmaze" in url && "Paper" in url -> """[{"show":{"name":"Paper Lanterns","type":"Animation","language":"Japanese","premiered":"2019-04-01"}}]"""
+                "tvmaze" in url -> "[]"
+                "anilist" in url -> """{"data":{"Page":{"media":[]}}}"""
+                else -> null
+            }
+        }
+        app.snapmind.lookup.LookupRunner.run(context, repo, transport, { true }, false, 10)
+        assertEquals("ANIME", repo.watch.all().single().kind)
+        assertEquals("Glass Orchard", repo.discoveries().first().single().label)
         app.snapmind.lookup.LookupRunner.forget(context)
     }
 

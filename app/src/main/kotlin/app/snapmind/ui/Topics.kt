@@ -37,7 +37,7 @@ import app.snapmind.data.TitleScreenshot
 
 /** The topic tabs in Notes. The first tab holds ordinary notes. */
 enum class NotesTopic(val label: String, val kinds: Set<MediaKind>) {
-    NOTES("All notes", emptySet()),
+    NOTES("My notes", emptySet()),
     ANIME("Anime", setOf(MediaKind.ANIME)),
     MOVIES("Movies", setOf(MediaKind.MOVIE, MediaKind.DOCUMENTARY)),
     SHOWS("Shows", setOf(MediaKind.TV, MediaKind.WEB_SERIES)),
@@ -64,7 +64,7 @@ fun TopicList(nav: NavHostController, topic: NotesTopic) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(shown, key = { it.id }) { t ->
             val shot = first[t.id].orEmpty().firstNotNullOfOrNull { byId[it] }
-            Card(Modifier.fillMaxWidth().clickable { nav.navigate("title/${t.id}") }, shape = RoundedCornerShape(16.dp)) {
+            Card(Modifier.fillMaxWidth().clickable { nav.navigate("title/${t.id}") }, shape = RoundedCornerShape(16.dp), border = glassBorder()) {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (shot != null) Thumbnail(shot, Modifier.size(width = 56.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)), 200)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -99,7 +99,7 @@ fun OtherList(nav: NavHostController) {
     if (rows.isEmpty()) { Empty("Nothing else yet. Screenshots with text that is not a title or a word appear here."); return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(rows, key = { it.first.id }) { (shot, gist) ->
-            Card(Modifier.fillMaxWidth().clickable { nav.openShot(shot.id, rows.map { it.first.id }) }, shape = RoundedCornerShape(16.dp)) {
+            Card(Modifier.fillMaxWidth().clickable { nav.openShot(shot.id, rows.map { it.first.id }) }, shape = RoundedCornerShape(16.dp), border = glassBorder()) {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Thumbnail(shot, Modifier.size(width = 56.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)), 200)
                     Text(gist, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = TextOverflow.Ellipsis)
@@ -115,10 +115,10 @@ fun LookupCard() {
     val app = appContext()
     val prefs by live(app.settings.current) { app.settings.prefs }
     if (prefs.lookup.isNotEmpty()) return
-    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp)) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = RoundedCornerShape(16.dp), border = glassBorder()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sort anime, movies and words for you?", style = MaterialTheme.typography.titleMedium)
-            Text("Free. Sends only possible names and single words to Wikipedia, AniList and a dictionary, never images. Recognised chats, payments and documents are skipped.", style = MaterialTheme.typography.bodySmall)
+            Text("Check titles and words online?", style = MaterialTheme.typography.titleMedium)
+            Text("Free. Anime, movies and shows are saved once a name is found on Wikipedia, AniList or TVmaze. Only possible names and single words are sent, never images.", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { app.settings.update { it.copy(lookup = "on") }; LookupWorker.enqueue(app) }) { Text("Turn on") }
                 TextButton(onClick = { app.settings.update { it.copy(lookup = "off") } }) { Text("Not now") }

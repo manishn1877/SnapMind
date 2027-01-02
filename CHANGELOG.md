@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.8 (2 January 2027)
+* Titles are confirmed on Wikipedia, AniList or TVmaze before being saved, when online checking is on.
+* No automatic general notes. Library has Anime, Movies, Shows, Words and Others; My notes is under More.
+* Translucent "glass" design.
+* AI reading offers Groq and OpenRouter besides Gemini, with a key test.
+* Search Google and Search IMDb buttons on each title.
+
 ## 0.3.7 (2 January 2027)
 * Fixed: text recognition crashed in release builds since 0.3.5 (code shrinking removed parts of ML Kit).
 * Three tabs: Gallery, Library, More. Search and topic lists, including Others, are in Library.

@@ -1,5 +1,13 @@
 package app.snapmind.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ColorScheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -155,5 +163,26 @@ fun SnapMindTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = glass(colors)) {
+        // Screens are see-through; this soft wash of colour is what shows behind the glass.
+        val wash = listOf(
+            androidx.compose.ui.graphics.lerp(colors.background, colors.primary, if (dark) 0.28f else 0.22f),
+            colors.background,
+            androidx.compose.ui.graphics.lerp(colors.background, colors.tertiary, if (dark) 0.24f else 0.20f),
+        )
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(wash))) {
+            CompositionLocalProvider(LocalContentColor provides colors.onBackground, content = content)
+        }
+    }
 }
+
+/** Translucent panels. Dialogs and menus stay nearly solid so their words remain easy to read. */
+private fun glass(c: ColorScheme): ColorScheme = c.copy(
+    background = Color.Transparent,
+    surface = c.surface.copy(alpha = 0.40f),
+    surfaceVariant = c.surfaceVariant.copy(alpha = 0.65f),
+    surfaceContainerLowest = c.surfaceContainerLowest.copy(alpha = 0.55f),
+    surfaceContainerLow = c.surfaceContainerLow.copy(alpha = 0.96f),
+    surfaceContainer = c.surfaceContainer.copy(alpha = 0.92f),
+    surfaceContainerHighest = c.surfaceContainerHighest.copy(alpha = 0.55f),
+)

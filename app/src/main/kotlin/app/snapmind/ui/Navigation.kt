@@ -59,7 +59,7 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (tabs.any { it.first == route }) NavigationBar {
+            if (tabs.any { it.first == route }) NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHighest) {
                 tabs.forEach { (name, label, icon) ->
                     NavigationBarItem(
                         selected = route == name,
@@ -77,13 +77,14 @@ fun SnapMindNavigation(request: OpenRequest?, handled: () -> Unit) {
         val long = listOf(navArgument("id") { type = NavType.LongType })
         NavHost(
             nav, startDestination = "gallery", modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
-            enterTransition = { if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it / 24 } },
-            exitTransition = { if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) },
-            popEnterTransition = { if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) },
-            popExitTransition = { if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { it / 24 } },
+            enterTransition = { if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, delayMillis = 90)) },
+            exitTransition = { if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
+            popEnterTransition = { if (reduce) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180, delayMillis = 90)) },
+            popExitTransition = { if (reduce) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
         ) {
             composable("gallery") { GalleryScreen(nav) }
             composable("notes") { NotesScreen(nav) }
+            composable("mynotes") { NotesScreen(nav, library = false) }
             composable("watchlist") { WatchlistScreen(nav) }
             composable("search") { SearchScreen(nav) }
             composable("more") { MoreScreen(nav) }

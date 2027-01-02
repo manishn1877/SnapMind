@@ -5,11 +5,11 @@
   Only a plain HTTPS request to GitHub is made; no screenshots, text, notes or identifiers are sent.
   Cleartext traffic is disabled. See docs/UPDATES.md.
 * **AI reading (off by default):** if you enter your own API key and agree, the text recognised in your
-  screenshots, including old ones, is sent to the service you chose (Google Gemini by default) over HTTPS.
+  screenshots, including old ones, is sent to the service you chose (Groq by default) over HTTPS.
   Images and file names are not sent. Screenshots recognised as chats, payments or documents are skipped,
   but that check is a guess and can miss some. The service's own data terms apply. The key is encrypted
   with the Android Keystore and is not part of backups. Turning it off stops sending.
-* **Free online sorting (off until you agree):** possible film or show names are sent to Wikipedia and AniList,
+* **Free online sorting (off until you agree):** possible film or show names are sent to Wikipedia, AniList and TVmaze,
   and a single word to dictionaryapi.dev, over HTTPS. Images and the full text are not sent. A "possible name"
   is picked by rules and can occasionally be some other short line. Screenshots recognised as chats, payments,
   documents or hidden are skipped, but that check is a guess. Turn it off in Settings.

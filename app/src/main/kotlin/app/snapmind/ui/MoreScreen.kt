@@ -1,5 +1,6 @@
 package app.snapmind.ui
 
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -32,6 +33,7 @@ private data class MoreItem(val route: String, val title: String, val hint: Stri
 @Composable
 fun MoreScreen(nav: NavHostController) {
     val items = listOf(
+        MoreItem("mynotes", "My notes", "Notes you write or ask for", Icons.Filled.EditNote),
         MoreItem("watchlist", "Watch lists", "Progress, ratings and titles to confirm", Icons.Filled.Checklist),
         MoreItem("collections", "Collections", "Albums you make", Icons.Filled.Collections),
         MoreItem("links", "Links", "Web addresses found in screenshots", Icons.Filled.Link),
@@ -44,7 +46,7 @@ fun MoreScreen(nav: NavHostController) {
         LazyColumn(modifier.padding(horizontal = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             items(items.size) { i ->
                 val m = items[i]
-                Surface(Modifier.clip(RoundedCornerShape(20.dp)).clickable { nav.navigate(m.route) }, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(Modifier.clip(RoundedCornerShape(20.dp)).clickable { nav.navigate(m.route) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, border = glassBorder()) {
                     ListItem(
                         headlineContent = { Text(m.title) }, supportingContent = { Text(m.hint) },
                         leadingContent = { Icon(m.icon, null, tint = MaterialTheme.colorScheme.primary) },

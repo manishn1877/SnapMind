@@ -32,6 +32,7 @@ object HttpAiTransport : AiTransport {
             connection.instanceFollowRedirects = false
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("User-Agent", "SnapMind (https://github.com/manishn1877/SnapMind)")
             connection.setRequestProperty("Authorization", "Bearer $key")
             connection.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = connection.responseCode

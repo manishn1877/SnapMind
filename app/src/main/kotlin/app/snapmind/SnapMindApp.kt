@@ -42,7 +42,6 @@ class SnapMindApp : Application() {
         scope.launch { UpdateMonitor.checkAutomatically(this@SnapMindApp, onlyIfDue = true) }
         scope.launch {
             repository.purgeOldTrash()
-            if (!settings.current.filledV031 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillNotes(); settings.update { it.copy(filledV031 = true) } }
             if (!settings.current.tidiedV3) { repository.tidyAutoNotes(); settings.update { it.copy(tidiedV3 = true) } }
             // Sort screenshots read by earlier versions into anime, movies, shows and words, once.
             if (!settings.current.sortedV036 && settings.current.noteMode != NoteMode.MANUAL) { repository.fillTopics(settings.current.askBeforeAdding, settings.current.detectVocabulary); settings.update { it.copy(sortedV036 = true) } }

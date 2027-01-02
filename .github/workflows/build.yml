@@ -90,6 +90,7 @@ jobs:
           agent="SnapMind (https://github.com/manishn1877/SnapMind)"
           curl -sS -m 20 -A "$agent" -w '\nHTTP %{http_code}\n' "https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=10&prop=description&gsrsearch=Interstellar" | tail -c 900
           curl -sS -m 20 -A "$agent" -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' -H 'Accept: application/json' -d '{"query":"query($s:String){Page(perPage:5){media(search:$s,type:ANIME){title{romaji english}}}}","variables":{"s":"Frieren"}}' https://graphql.anilist.co | head -c 900
+          curl -sS -m 20 -A "$agent" -w '\nHTTP %{http_code}\n' "https://api.tvmaze.com/search/shows?q=Frieren" | head -c 600
           curl -sS -m 20 -A "$agent" -w '\nHTTP %{http_code}\n' https://api.dictionaryapi.dev/api/v2/entries/en/serendipity | head -c 600
 
       - name: Android lint
